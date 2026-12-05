@@ -6,7 +6,7 @@ import { story, progress, ui, store } from "./state";
 import { loadData, readBodies } from "./data";
 import { SUB } from "./pages";
 import { frame, sceneP, scrollToP, beatAt } from "./camera";
-import { go } from "./nav";
+import { go, titleOf } from "./nav";
 import { choicesFor } from "./badges";
 import { openSoul, openSources, ask, closeModal, toast } from "./overlays";
 import { openMaps, renderMaps } from "./maps";
@@ -54,12 +54,17 @@ function onClick(e: MouseEvent): void {
     const fromOverlay = $("#maps").classList.contains("on") || $("#soul").classList.contains("on");
     dismissOverlay($("#maps")); dismissOverlay($("#soul"));
     const to = g.dataset.go ?? "home", cur = story.node[ui.current];
-    if (fromOverlay && cur && to !== ui.current) ui.returnStack.push({ id: ui.current, y: scrollY, title: cur.title });
+    if (fromOverlay && to !== ui.current && (cur || story.tales[ui.current])) ui.returnStack.push({ id: ui.current, y: scrollY, title: titleOf(ui.current) });
     go(to, fromOverlay && ui.returnStack.length ? { via: "index" } : {});
     return;
   }
   const m = t.closest<HTMLElement>("[data-map]");
   if (m) { openMaps(m.dataset.map); return; }
+  // ◎ a tale told (Sprint 5, D3): step out of the timeline into the tale, keeping a way back
+  const tl = t.closest<HTMLAnchorElement>("a.tale-link");
+  if (tl) { e.preventDefault(); ui.returnStack.push({ id: ui.current, y: scrollY, title: titleOf(ui.current) }); go(tl.dataset.tale ?? "", { via: "tale" }); return; }
+  const tg = t.closest<HTMLElement>("[data-tale-go]");
+  if (tg) { go(tg.dataset.taleGo ?? "", { via: "tale" }); return; }
   const j = t.closest<HTMLAnchorElement>("a.jump");
   if (j) {
     e.preventDefault();
@@ -104,6 +109,13 @@ export function startReader(data: ReaderData): void {
   addEventListener("resize", frame);
   addEventListener("popstate", () => { const id = location.hash.slice(1) || "home"; if (id !== ui.current) go(id); });
   document.addEventListener("click", onClick);
+  // ◎ a tale opened from the Kāla chart
+  document.addEventListener("m5:opentale", e => {
+    const id = (e as CustomEvent<string>).detail; if (!story.tales[id]) return;
+    dismissOverlay($("#maps"));
+    if (ui.current !== "home") ui.returnStack.push({ id: ui.current, y: scrollY, title: titleOf(ui.current) });
+    go(id, { via: "tale" });
+  });
   installKeyboard(() => $("#gateNo").click());
 
   // Sprint 2, D1: follow the device's "reduce motion" setting (no in-app toggle)
@@ -139,5 +151,5 @@ export function startReader(data: ReaderData): void {
   applyKalamkari();
   installTips();
   const h = location.hash.slice(1);
-  go(h && story.scenes[h] ? h : "home");
+  go(h && (story.scenes[h] || story.tales[h]) ? h : "home");
 }

@@ -55,6 +55,9 @@ with sync_playwright() as pw:
     page.click("#mapBtn")
     for tab in ["kala", "desha", "patra", "marga", "smriti"]:
         page.click(f".mtab[data-t='{tab}']"); audit(page, f"map-{tab}", "#maps")
+    page.keyboard.press("Escape")
+    page.goto(base + "#brihadashva"); page.reload(); page.wait_for_timeout(300)
+    page.evaluate("document.querySelector('a.tale-link').click()"); page.wait_for_timeout(300); audit(page, "told-tale")
     b.close()
 httpd.shutdown()
 if OUT:

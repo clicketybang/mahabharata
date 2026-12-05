@@ -53,13 +53,13 @@ with sync_playwright() as pw:
     page.goto(BASE); page.wait_for_selector(".home h1"); page.wait_for_timeout(300)
 
     # gate
-    check("Tab reaches 'Begin at the Dice Hall'", tab_to(page, "a.dataset.go === 'dice-hall'"))
+    check("Tab reaches 'Enter the Dice Hall'", tab_to(page, "a.dataset.go === 'dice-hall'"))
     page.keyboard.press("Enter"); page.wait_for_timeout(200)
     check("Enter opens the 21+ gate with focus on 'I am 21+'", page.is_visible("#gate.on") and "#gateYes" in active(page), active(page))
     page.keyboard.press("Tab"); page.keyboard.press("Tab"); page.keyboard.press("Tab")
     check("Tab stays inside the gate", page.evaluate("document.querySelector('#gate').contains(document.activeElement)"))
     page.keyboard.press("Escape"); page.wait_for_timeout(200)
-    check("Esc on the gate = 'Not now'; focus returns to the button", not page.is_visible("#gate.on") and "Begin at the Dice Hall" in active(page), active(page))
+    check("Esc on the gate = 'Not now'; focus returns to the button", not page.is_visible("#gate.on") and "Enter the Dice Hall" in active(page), active(page))
     page.keyboard.press("Enter"); page.wait_for_timeout(200)
     page.focus("#gateYes"); page.keyboard.press("Enter"); page.wait_for_timeout(500)
     check("Entering a scene moves focus to its title", active(page).startswith("The Game of Dice"), active(page))
@@ -146,6 +146,17 @@ with sync_playwright() as pw:
     page.goto(BASE + "#dice-hall"); page.reload(); page.wait_for_selector("#scrolly")
     a, b = cam_at(.16), cam_at(.30)
     check("Full motion (default): camera moves within a beat", a != b)
+
+    # Sprint 5: a ◎ tale link and the Kāla order toggle by keyboard
+    page.goto(BASE + "#brihadashva"); page.reload(); page.wait_for_selector(".scene-head h1")
+    check("Tab reaches the ◎ tale link", tab_to(page, "a.matches('a.tale-link')"))
+    page.keyboard.press("Enter"); page.wait_for_timeout(400)
+    check("Enter opens the tale; focus on its title", page.evaluate("location.hash") == "#nala-1" and page.evaluate("document.activeElement.tagName") == "H1")
+    check("Tab reaches the next part of the tale", tab_to(page, "a.dataset.taleGo === 'nala-2'"))
+    page.click("#mapBtn"); page.wait_for_selector("#maps.on"); page.wait_for_timeout(400)
+    page.focus("#kalaOrder [data-korder=telling]"); page.keyboard.press("Enter"); page.wait_for_timeout(500)
+    check("The Kāla order toggle works from the keyboard", page.get_attribute("#kalaOrder [data-korder=telling]", "aria-pressed") == "true")
+    page.focus("#kalaOrder [data-korder=story]"); page.keyboard.press("Enter"); page.wait_for_timeout(300)
     browser.close()
 
 httpd.shutdown()

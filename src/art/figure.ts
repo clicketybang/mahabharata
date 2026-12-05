@@ -11,14 +11,14 @@
    - body:     garb (dhoti | short | valkala | loin | sari | lehenga | widow), upper (bare | uttariya), armour,
                cloth, cloth2 (the colours), pattern (dots | stripes | checks | buti | plain), jewels (ascetic | simple | royal)
    - pose:     seated | kneel | walk; weapon / gesture: bow | mace | reins | dice | point | plead | fist | grab | none |
-               namaste | bless | mourn | cradle | staff | sword | spear | discus | conch | garland | pot | basket
+               namaste | bless | mourn | cradle | staff | sword | spear | discus | conch | garland | pot | basket | noose
    - place:    x, y, s, face ("left" mirrors), id (built scenes animate #<id>-arm and #<id>-arrow)
    Older call sites (seated, loose, beard: true, crown: "female" …) keep working unchanged. */
 import { C, S } from "./palette";
 
 export type Crown = "kirita" | "krishna" | "mukuta" | "female" | "topknot" | "tiara" | "diadem" | "turban" | "jata" | "none";
 export type Weapon = "bow" | "mace" | "reins" | "dice" | "point" | "plead" | "fist" | "grab" | "none"
-  | "namaste" | "bless" | "mourn" | "cradle" | "staff" | "sword" | "spear" | "discus" | "conch" | "garland" | "pot" | "basket";
+  | "namaste" | "bless" | "mourn" | "cradle" | "staff" | "sword" | "spear" | "discus" | "conch" | "garland" | "pot" | "basket" | "noose";
 export type Age = "baby" | "child" | "teen" | "adult" | "old";
 export type Hair = "topknot" | "jata" | "long" | "curls" | "shaved" | "bun" | "braid" | "loose";
 export type Garb = "dhoti" | "short" | "valkala" | "loin" | "sari" | "lehenga" | "widow";
@@ -219,6 +219,7 @@ export function fig(o: FigureOpts): string {
     case "conch": back = A([-10, -120, -16, -90]); arms = A([12, -120, 30, -122, 20, -138]) + `<path d="M18 -140 q 12 -8 22 2 q -6 8 -18 6 z" fill="${PEARL}" stroke="${I}" stroke-width="1.6"/><path d="M22 -138 q 6 -3 12 0" stroke="${I}" stroke-width=".8" fill="none"/>`; break;
     case "garland": back = A([-10, -120, 8, -110, 22, -126]); arms = A([12, -120, 40, -118, 52, -132]) + `<path d="M22 -128 q 15 34 30 -4" fill="none" stroke="${C.leaf}" stroke-width="7" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M22 -128 q 15 34 30 -4" fill="none" stroke="${C.madder}" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"/>`; break;
     case "pot": back = A([-10, -120, -18, -90]); arms = A([12, -120, 30, -100, 38, -112]) + `<path d="M30 -112 q -4 -14 8 -16 h4 q 12 2 8 16 q -10 8 -20 0z" fill="${GOLD}" stroke="${I}" stroke-width="1.6"/><path d="M34 -128 h12" stroke="${I}" stroke-width="2"/>`; break;
+    case "noose": back = A([-10, -120, -18, -88]); arms = A([12, -120, 40, -118, 54, -128]) + `<path d="M54 -128 C 70 -150 100 -150 102 -126 C 104 -104 74 -100 66 -118 M54 -128 L66 -118" fill="none" stroke="${I}" stroke-width="4.5"/><path d="M54 -128 C 70 -150 100 -150 102 -126 C 104 -104 74 -100 66 -118" fill="none" stroke="${GOLD}" stroke-width="2" stroke-dasharray="3 3"/>`; break;
     default: back = A([-10, -120, -18, -84]); arms = A([12, -120, 22, -84]);
   }
 

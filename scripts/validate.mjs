@@ -26,6 +26,9 @@
      moment-at-realm          a moment is set in a whole realm instead of a site or spot (one setting per moment)
      built-incomplete         a built (scroll-animated) moment lacks camera keyframes, length or beats
      missing-alt              a <Beat> lacks alt text, or a drafted moment lacks art_alt (screen readers; Sprint 2)
+     tale-told                a told tale (src/content/tales) is broken: its moment, teller, listener, setting or cast
+                              doesn't exist; teller or listener isn't in that moment's cast; its parts don't run 1…of;
+                              its moment has no ◎ <Tale to="<tale>-1"> link; or a <Tale> link points to no tale (Sprint 5)
    Warnings (do not fail): branch-thread-ends — a branch has no later moment, so no choice is shown.
    ===================================================================== */
 import fs from "node:fs";
@@ -57,7 +60,8 @@ function bodyRefs(body) {
     to: j[1].match(/to="([^"]+)"/)?.[1],
     anchor: j[1].match(/anchor="([^"]+)"/)?.[1],
   }));
-  return { beats, jumps };
+  const tales = [...body.matchAll(/<Tale\b([^>]*)>/g)].map(j => j[1].match(/to="([^"]+)"/)?.[1]);
+  return { beats, jumps, tales };
 }
 
 /** read the story graph from a content directory (shared with scripts/traverse.mjs) */
@@ -194,6 +198,32 @@ export function validate(contentDir, opts = {}) {
     }
   }
 
+  /* told tales (Sprint 5, D3) */
+  const tdir = path.join(contentDir, "tales");
+  const tales = fs.existsSync(tdir) ? fs.readdirSync(tdir).filter(f => f.endsWith(".mdx")).sort().map(f => ({ id: f.replace(/\.mdx$/, ""), ...parseMDX(path.join(tdir, f)) })) : [];
+  const taleIds = new Set(tales.map(t => t.id));
+  const groups = {};
+  for (const t of tales) {
+    const d = t.data, at = `tale:${t.id}`;
+    (groups[d.tale] ||= []).push(d.part);
+    const host = byId[d.told_in];
+    if (!host) { err("tale-told", at, `told_in "${d.told_in}" is not a moment`); continue; }
+    const hostCast = new Set((host.data.cast || []).map(c => c.id));
+    for (const k of ["teller", "listener"]) {
+      if (!personIds.has(d[k])) err("tale-told", at, `${k} "${d[k]}" is not a person`);
+      else if (hostCast.size && !hostCast.has(d[k])) err("tale-told", at, `${k} "${d[k]}" is not in the cast of "${d.told_in}", where the tale is told`);
+    }
+    if (!placeIds.has(d.setting)) err("tale-told", at, `setting "${d.setting}" is not a place`);
+    for (const c of d.cast || []) if (!personIds.has(c.id)) err("tale-told", at, `cast member "${c.id}" is not a person`);
+    if (!(typeof d.art_alt === "string" && d.art_alt.trim())) err("missing-alt", at, "a told tale needs art_alt describing its picture");
+    if (d.part === 1 && !host.tales.includes(t.id)) err("tale-told", at, `"${d.told_in}" has no ◎ <Tale to="${t.id}"> link, so no one can reach this tale`);
+  }
+  for (const [g, parts] of Object.entries(groups)) {
+    const of = tales.find(t => t.data.tale === g).data.of, want = Array.from({ length: of }, (_, i) => i + 1);
+    if (JSON.stringify([...parts].sort((a, b) => a - b)) !== JSON.stringify(want)) err("tale-told", `tale:${g}`, `parts must run 1…${of} (have ${[...parts].sort().join(", ")})`);
+  }
+  for (const m of moments) for (const to of m.tales) if (!taleIds.has(to)) err("tale-told", `moment:${m.id}`, `<Tale to="${to}"> points to no tale`);
+
   /* typed edges */
   for (const e of edges) {
     const at = `edge:${e.id}`;
@@ -206,7 +236,7 @@ export function validate(contentDir, opts = {}) {
       err("edge-direction", at, `a ${e.type} edge must point forward in time`);
   }
 
-  return { errors, warnings, counts: { moments: moments.length, people: people.length, places: places.length, edges: edges.length } };
+  return { errors, warnings, counts: { moments: moments.length, tales: tales.length, people: people.length, places: places.length, edges: edges.length } };
 }
 
 /* CLI */
@@ -215,6 +245,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const { errors, warnings, counts } = validate(dir);
   for (const w of warnings) console.log(`warn  ${w.code.padEnd(24)} ${w.where} — ${w.message}`);
   for (const e of errors) console.log(`ERROR ${e.code.padEnd(24)} ${e.where} — ${e.message}`);
-  console.log(`\nStory graph: ${counts.moments} moments, ${counts.people} people, ${counts.places} places, ${counts.edges} edges · ${errors.length} error(s), ${warnings.length} warning(s)`);
+  console.log(`\nStory graph: ${counts.moments} moments, ${counts.tales} told-tale pages, ${counts.people} people, ${counts.places} places, ${counts.edges} edges · ${errors.length} error(s), ${warnings.length} warning(s)`);
   process.exit(errors.length ? 1 : 0);
 }
