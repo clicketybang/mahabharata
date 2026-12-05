@@ -38,6 +38,13 @@ export function openSoul(pid: string, fromId: string): void {
 }
 
 /* ---------- SOURCES & TELLINGS ---------- */
+const PARVAS = ["", "Ādi", "Sabhā", "Āraṇyaka", "Virāṭa", "Udyoga", "Bhīṣma", "Droṇa", "Karṇa", "Śalya", "Sauptika", "Strī", "Śānti", "Anuśāsana", "Āśvamedhika", "Āśramavāsika", "Mausala", "Mahāprasthānika", "Svargārohaṇa"];
+/** 6014 → "Bhīṣma Parva 6.14"; past book 18 → after the epic (the Harivaṃśa) */
+function tellingLabel(tn: number): string {
+  const p = Math.floor(tn / 1000), a = Math.round((tn - p * 1000) * 10) / 10;
+  return p >= 1 && p <= 18 ? `${PARVAS[p]} Parva ${p}.${a < 1 ? "opening" : a}` : "after the epic (the Harivaṃśa)";
+}
+
 export function openSources(id: string): void {
   const m = story.meta[id], n = story.node[id], cert = story.cert[n.place] || "textual";
   $("#drawer").innerHTML = `<button class="x" id="drawerClose" aria-label="Close">${iconClose}</button><h4>Sources & tellings</h4><div style="color:var(--muted)">${n.title}</div>
@@ -45,7 +52,8 @@ export function openSources(id: string): void {
    <div class="row"><div class="lab">Which layer of the text</div>${story.tiers.map((t, i) => `<span class="tier ${i === (m?.tier ?? 0) ? "on" : ""}">${t}</span>`).join("")}</div>
    ${m?.debate ? `<div class="row"><div class="lab">Where scholars and tellings differ</div><div>${m.debate}</div></div>` : ""}
    ${m?.absent.length ? `<div class="row"><div class="lab">✦ An assembly moment — not here, and why</div><ul class="absent">${m.absent.map(a => `<li><b>${story.people[a.id]?.n ?? a.id}</b> — ${a.reason}</li>`).join("")}</ul></div>` : ""}
-   <div class="row"><div class="lab">Who is telling this</div><div>${m?.narr || "—"}</div><div style="font-size:14px;color:var(--muted);margin-top:4px">The whole epic is told by Ugraśravas to the sages of the Naimiṣa forest, retelling Vaiśampāyana’s recital to King Janamejaya.</div></div>
+   <div class="row"><div class="lab">Who is telling this</div><div>${m?.narr || "—"}</div>${n.frames.length ? `<div style="font-size:14px;color:var(--muted);margin-top:4px">Inside: ${n.frames.join(" › ")}. The whole epic is told by Ugraśravas to the sages of the Naimiṣa forest, retelling Vaiśampāyana’s recital to King Janamejaya.</div>` : ""}</div>
+   <div class="row"><div class="lab">Two clocks</div><div>Happens at story time ${n.t}; told at ${tellingLabel(n.tn)} (moment ${story.telling.indexOf(n) + 1} of ${story.telling.length} in telling order).</div>${m?.narrNote ? `<div style="font-size:14px;color:var(--muted);margin-top:4px">${m.narrNote}</div>` : ""}</div>
    <div class="row"><div class="lab">Place</div><div>${placePath(n.place).map(id => story.places[id].n.split(",")[0]).join(" › ")}<span class="cert">${cert}</span></div><div style="font-size:14px;color:var(--muted);margin-top:4px">${story.places[n.place].note} <span class="unv">unverified</span></div></div>
    <div class="row"><div class="lab">Other tellings</div><div style="font-size:15px;color:var(--muted)">Comparison drawer (Tamil, Telugu, Pandavani, Rajasthani, Wayang) arrives in Sprint 7.</div></div>`;
   $("#drawerClose").onclick = () => closeOverlay($("#drawer"));

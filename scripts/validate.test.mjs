@@ -56,6 +56,13 @@ const FIXTURES = [
   ["missing-alt", "a <Beat> without alt text", { "moments/a.mdx": sub('alt="Two warriors face each other." ', "") }],
   ["missing-alt", "a drafted moment without art_alt", { "moments/b.mdx": sub('art_alt: "A figure."\n', "") }],
   ["built-incomplete", "a built scene without camera keyframes", { "moments/a.mdx": sub("cams: [[0, 0, 0, 100], [1, 0, 0, 100]]\n", "") }],
+  // told tales (Sprint 5, D3)
+  ["tale-told", "a tale told in a moment that doesn't exist", { "tales/k-1.mdx": sub("told_in: b", "told_in: zz") }],
+  ["tale-told", "a teller who isn't in the moment where the tale is told", { "tales/k-1.mdx": sub("teller: krishna", "teller: karna") }],
+  ["tale-told", "a tale its moment never links to", { "moments/b.mdx": sub('<Tale to="k-1">a story</Tale>', "a story") }],
+  ["tale-told", "a ◎ link to a tale that doesn't exist", { "moments/b.mdx": sub('<Tale to="k-1">', '<Tale to="k-9">') }],
+  ["tale-told", "a tale whose parts don't run 1…of", { "tales/k-1.mdx": sub("of: 1", "of: 2") }],
+  ["tale-told", "a tale set in a place that doesn't exist", { "tales/k-1.mdx": sub("setting: dvaraka", "setting: lanka") }],
 ];
 
 for (const [code, what, edits] of FIXTURES) {

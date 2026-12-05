@@ -1,0 +1,7 @@
+---
+/* A "◎ tale told" link (Sprint 5, D3): opens part 1 of a told tale in the told-tale register; the reader returns to
+   exactly where they were. `to` = the tale's first part, e.g. "nala-1". */
+interface Props { to: string }
+const { to } = Astro.props;
+---
+<a class="tale-link" href={`#${to}`} data-tale={to}><slot /><span class="kind">◎ tale told</span></a>

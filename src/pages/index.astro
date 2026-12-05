@@ -7,12 +7,15 @@ import Base from "../layouts/Base.astro";
 import Reader from "../components/Reader";
 import Beat from "../components/mdx/Beat.astro";
 import Jump from "../components/mdx/Jump.astro";
+import Tale from "../components/mdx/Tale.astro";
 import tiers from "../data/variant-tiers.json";
 
 const moments = (await getCollection("moments")).sort((a, b) => a.data.t_story - b.data.t_story);
 const people = await getCollection("people");
 const places = await getCollection("places");
 const families = await getCollection("families");
+const tales = (await getCollection("tales")).sort((a, b) => a.data.tale.localeCompare(b.data.tale) || a.data.part - b.data.part);
+const taleBodies = await Promise.all(tales.map(async t => ({ id: t.id, Content: (await render(t)).Content })));
 
 const bodies = await Promise.all(
   moments.filter(m => m.data.status !== "unwritten").map(async m => ({ id: m.id, Content: (await render(m)).Content }))
@@ -23,12 +26,16 @@ const data = {
   people: people.map(p => ({ id: p.id, ...p.data })),
   places: places.map(p => ({ id: p.id, ...p.data })),
   families: families.map(f => ({ id: f.id, ...f.data })),
+  tales: tales.map(t => ({ id: t.id, ...t.data })),
   tiers,
 };
 ---
 <Base>
   <Reader client:only="react" data={data} />
   {bodies.map(({ id, Content }) => (
-    <template data-moment={id}><Content components={{ Beat, Jump }} /></template>
+    <template data-moment={id}><Content components={{ Beat, Jump, Tale }} /></template>
+  ))}
+  {taleBodies.map(({ id, Content }) => (
+    <template data-tale={id}><Content /></template>
   ))}
 </Base>
