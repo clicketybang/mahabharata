@@ -23,6 +23,9 @@ export function readBodies(): Record<string, Body> {
     const text = beats.length ? "" : [...frag.querySelectorAll("p")].map(p => p.innerHTML).join(" ");
     bodies[tpl.dataset.moment ?? ""] = { beats, text };
   });
+  document.querySelectorAll<HTMLTemplateElement>("template[data-tale]").forEach(tpl => {
+    bodies["tale:" + (tpl.dataset.tale ?? "")] = { beats: [], text: [...tpl.content.querySelectorAll("p")].map(p => p.innerHTML).join(" ") };
+  });
   return bodies;
 }
 
@@ -32,6 +35,23 @@ export function figureFor(pid: string, t?: number): FigureOpts {
   const p = story.people[pid];
   const st = t == null ? undefined : p.stages.filter(s => s.from <= t).at(-1);
   return { ...p.f, ...(st?.f ?? {}) };
+}
+
+/** narration time (Sprint 5, D1): the moment's place in the text, parva × 1000 + its first adhyāya, unless the
+    moment says otherwise (`t_narration`: e.g. a death announced at the start of a parva and told in full later) */
+export function tellingTime(m: { t_narration?: number; ce_ref: { parva: number; adhyaya: string } }): number {
+  if (m.t_narration != null) return m.t_narration;
+  const first = parseFloat(String(m.ce_ref.adhyaya).match(/\d+(\.\d+)?/)?.[0] ?? "0");
+  return m.ce_ref.parva * 1000 + first;
+}
+
+/** the frames a moment is told inside, outermost first: Ugraśravas › Vaiśampāyana › an inner teller (Sañjaya, Nārada…) */
+export function framesOf(chain: string[]): string[] {
+  const teller = chain[0];
+  if (!teller) return [];
+  if (teller === "Ugraśravas") return ["Ugraśravas"];
+  if (teller === "Vaiśampāyana") return ["Ugraśravas", "Vaiśampāyana"];
+  return ["Ugraśravas", "Vaiśampāyana", teller];
 }
 
 /** the site a place belongs to: a spot's parent site, or the place itself */
@@ -78,22 +98,25 @@ export function loadData(data: ReaderData, bodies: Record<string, Body>): void {
 
   story.tiers = data.tiers;
   story.timeline = data.moments
-    .map(m => ({ id: m.id, t: m.t_story, place: m.place_id, cast: m.cast.map(c => c.id), title: m.title, status: m.status, era: m.era,
+    .map(m => ({ id: m.id, t: m.t_story, tn: tellingTime(m), frames: framesOf(m.narrator_chain), place: m.place_id, cast: m.cast.map(c => c.id), title: m.title, status: m.status, era: m.era,
       look: Object.fromEntries(m.cast.map(c => [c.id, { weapon: c.pose, seated: c.seated }])) }))
     .sort((a, b) => a.t - b.t);
+  // telling order (Sprint 5, D1): where each moment falls in the text; ties keep story order
+  story.telling = [...story.timeline].sort((a, b) => a.tn - b.tn || a.t - b.t);
   story.node = Object.fromEntries(story.timeline.map(n => [n.id, n]));
   // Kāla rows (Sprint 3, D1): one per site that a moment or a person's home falls in
-  const used = new Set([...story.timeline.map(n => siteOf(n.place)), ...Object.values(story.people).map(p => siteOf(p.home))]);
+  // (one-scene figures have no line, so their homes don't need a row)
+  const used = new Set([...story.timeline.map(n => siteOf(n.place)), ...Object.values(story.people).filter(p => !p.minor).map(p => siteOf(p.home))]);
   story.bandOrder = [...used].sort((a, b) => (story.places[a].band ?? 0) - (story.places[b].band ?? 0));
   story.assembly = new Set(data.moments.filter(m => m.assembly).map(m => m.id));
+
+  story.tales = Object.fromEntries((data.tales || []).map(t => [t.id, { ...t, text: bodies["tale:" + t.id]?.text ?? "" }]));
 
   story.meta = {}; story.scenes = {};
   data.moments.forEach(m => {
     if (m.status === "unwritten") return;
-    const narr = m.narrator_chain.length
-      ? `${m.narrator_chain[0]} tells ${m.narrator_chain[1]}${m.narration_note ? ` (${m.narration_note})` : ""}`
-      : null;
-    story.meta[m.id] = { narr, ce: m.ce_ref.label, tier: m.variant_tier, debate: m.debate_note, absent: m.absent };
+    const narr = m.narrator_chain.length ? `${m.narrator_chain[0]} tells ${m.narrator_chain[1]}` : null;
+    story.meta[m.id] = { narr, narrNote: m.narration_note, ce: m.ce_ref.label, tier: m.variant_tier, debate: m.debate_note, absent: m.absent };
     const body = bodies[m.id] || { beats: [], text: "" };
     const base = { parva: m.parva, dev: m.dev, branches: m.branches };
     let scene: Scene;

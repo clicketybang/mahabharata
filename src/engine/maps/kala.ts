@@ -8,9 +8,9 @@ import { siteOf } from "../data";
 import { nodeInfo, placeInfo, showInfo } from "./index";
 
 /** per column: the site (Kāla row) this person is in, or null once their thread has ended */
-function lifeAt(pid: string): (string | null)[] {
+function lifeAt(pid: string, TL: typeof story.timeline): (string | null)[] {
   const p = story.people[pid], home = siteOf(p.home); let last = home;
-  return story.timeline.map(n => {
+  return TL.map(n => {
     if (p.death != null && n.t > p.death) return null;
     if (n.cast.includes(pid)) { last = siteOf(n.place); return last; }
     if (p.returnsHome) last = home;
@@ -20,11 +20,12 @@ function lifeAt(pid: string): (string | null)[] {
 
 export function renderKala(): void {
   const TL = story.timeline, BAND_ORDER = story.bandOrder, PEOPLE = story.people, NODE = story.node;
-  const avail = $("#kalaScroll").clientHeight || 700, colW = innerWidth < 700 ? 96 : 118, x0 = 70, y0 = 64;
+  // y: eras ribbon (26–50) · tales told ◎ (56–76) · rows from y0
+  const avail = $("#kalaScroll").clientHeight || 700, colW = innerWidth < 700 ? 96 : 118, x0 = 70, y0 = 92;
   const bandH = Math.max(38, Math.min(74, (avail - y0 - 18) / BAND_ORDER.length)), W = x0 * 2 + colW * (TL.length - 1), H = y0 + bandH * BAND_ORDER.length + 30;
   const X = (i: number) => x0 + i * colW, BY = (pl: string) => y0 + BAND_ORDER.indexOf(pl) * bandH + bandH / 2;
   const order = Object.keys(PEOPLE).filter(p => !PEOPLE[p].minor); // one-scene figures get no line
-  const lives = Object.fromEntries(order.map(p => [p, lifeAt(p)]));
+  const lives = Object.fromEntries(order.map(p => [p, lifeAt(p, TL)]));
   // every line's position per column, computed once (Sprint 4: ~110 columns × ~40 lines)
   const P: Record<string, ([number, number] | null)[]> = Object.fromEntries(order.map(p => [p, TL.map(() => null)]));
   TL.forEach((_, i) => {
@@ -41,6 +42,12 @@ export function renderKala(): void {
   const eras: { e: string; a: number; b: number }[] = [];
   TL.forEach((n, i) => { const last = eras.at(-1); if (!last || last.e !== n.era) eras.push({ e: n.era, a: i, b: i }); else last.b = i; });
   eras.forEach((r, k) => { const a = X(r.a) - colW / 2 + 6, b = X(r.b) + colW / 2 - 6; s += `<path d="M${a} 26 H${b}" stroke="${k % 2 ? C.gold : C.rose}" stroke-width="10" stroke-linecap="round" opacity=".55"/><text x="${(a + b) / 2}" y="50" text-anchor="middle" style="font-family:var(--fl)" font-size="15" fill="${C.ink}" opacity=".8">${r.e}</text>`; });
+  // tales told (◎): a cartouche at the moment each tale is told; it opens part 1 (Sprint 5, D3)
+  Object.values(story.tales).filter(t => t.part === 1).forEach(t => {
+    const i = TL.findIndex(n => n.id === t.told_in); if (i < 0) return;
+    const name = t.tale_title.replace(/^The Tale of /, ""), w = 22 + name.length * 7.5;
+    s += `<g class="ktale" data-tale-open="${t.id}" data-tip="◎ ${t.tale_title}, told by ${PEOPLE[t.teller].n}" role="button" tabindex="0" aria-label="Open ${t.tale_title}, told by ${PEOPLE[t.teller].n} to ${PEOPLE[t.listener].n}" style="cursor:pointer"><rect x="${X(i) - w / 2}" y="56" width="${w}" height="20" rx="10" fill="${C.paper}" stroke="${C.indigo}" stroke-width="1.6"/><text x="${X(i)}" y="70.5" text-anchor="middle" style="font-family:var(--fl)" font-size="12.5" fill="${C.indigo}">◎ ${name}</text></g>`;
+  });
   // "now" lamp
   if (curIdx >= 0) s += `<line class="pulse" x1="${X(curIdx)}" x2="${X(curIdx)}" y1="${y0}" y2="${y0 + bandH * BAND_ORDER.length}" stroke="${C.ochreL}" stroke-width="2" stroke-dasharray="3 6"/><g transform="translate(${X(curIdx)} ${y0 - 4})"><circle r="16" fill="url(#lampG)"/><path d="M-9 0 h18 q-2 7 -9 7 q-7 0 -9 -7z" fill="${C.madder}" stroke="${C.iron}"/><path d="M0 -1 q-5 -7 0 -14 q5 7 0 14z" fill="${C.ochreL}"/></g>`;
   // lines: dim base, then identity colour + pattern where walked
@@ -71,7 +78,8 @@ export function renderKala(): void {
   const dotD: Record<string, string> = {};
   TL.forEach((n, i) => {
     const dots = n.cast.map(c => [c, pos(c, i)] as const).filter((d): d is readonly [string, [number, number]] => !!d[1]), ps = dots.map(d => d[1]);
-    if (!ps.length) return;
+    // a moment whose people are all one-scene figures (e.g. Naimiṣa) still gets its pill, on its place's row
+    if (!ps.length) ps.push([X(i), BY(siteOf(n.place))]);
     dots.forEach(([c, p]) => { dotD[c] = (dotD[c] ?? "") + `M${p[0] - 4.5} ${p[1]}a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0`; });
     const ys = ps.map(p => p[1]), top = Math.min(...ys) - 12, bot = Math.max(...ys) + 12, seen = progress.visited.has(n.id), cur = n.id === ui.current;
     const fill = n.status === "unwritten" ? "none" : seen ? C.gold : C.paper2, dash = n.status === "drafted" ? "5 4" : n.status === "unwritten" ? "2 5" : "";
@@ -113,16 +121,22 @@ export function renderKala(): void {
   $("#kalaSvg").addEventListener("click", e => {
     const t = e.target as Element;
     const n = t.closest<SVGGElement>("[data-node]"); if (n) { nodeInfo(n.dataset.node ?? ""); return; }
-    const p = t.closest<SVGGElement>("[data-person]"); if (p) { ui.kalaHL = ui.kalaHL === p.dataset.person ? null : p.dataset.person ?? null; renderKala(); }
+    const p = t.closest<SVGGElement>("[data-person]"); if (p) { ui.kalaHL = ui.kalaHL === p.dataset.person ? null : p.dataset.person ?? null; renderKala(); return; }
+    const tl = t.closest<SVGGElement>("[data-tale-open]"); if (tl) openTaleFromMaps(tl.dataset.taleOpen ?? "");
   });
   $("#kalaText").innerHTML = kalaText();
   $("#kalaLegend").innerHTML = legend();
   if (ui.kalaHL) showInfo(`<div class="ic">${headSVG(ui.kalaHL)}</div><div class="tx"><b>${PEOPLE[ui.kalaHL].n}</b><span class="hand" style="color:var(--muted)">their river through time — tap a moment</span></div><button class="kbtn" data-soul="${ui.kalaHL}">Their story</button>`);
 }
 
+/** open a told tale from the maps: close them, remember where the reader was, step into the tale */
+function openTaleFromMaps(id: string): void {
+  document.dispatchEvent(new CustomEvent("m5:opentale", { detail: id }));
+}
+
 /** family lines (D4): every member of a family shares a line pattern; colour is the individual */
 function legend(): string {
-  const used = [...new Set(Object.values(story.people).map(p => p.family))];
+  const used = [...new Set(Object.values(story.people).filter(p => !p.minor).map(p => p.family))];
   return `<div class="lg-t">line pattern = family line · colour = the person</div>` + used.map(f => {
     const fam = story.families[f]; if (!fam) return "";
     return `<div class="lg-r"><svg width="44" height="10"><path d="M2 5 H42" stroke="${C.iron}" stroke-width="3.5" stroke-dasharray="${fam.pattern}"/></svg><span>${fam.name}</span></div>`;
@@ -132,7 +146,8 @@ function legend(): string {
 /** the same chart as text, for screen readers: each person's moments in story order */
 function kalaText(): string {
   const PEOPLE = story.people;
-  return `<h2>Kāla, the river of time, as a list</h2><p>Each person’s moments in story order. ✦ marks an assembly moment, where every thread meets.</p>`
+  const frames = `<h3>Tales told</h3><ul>${Object.values(story.tales).filter(t => t.part === 1).map(t => `<li>${t.tale_title}: told by ${PEOPLE[t.teller].n} to ${PEOPLE[t.listener].n} in “${story.node[t.told_in].title}”, ${t.of} parts</li>`).join("")}</ul>`;
+  return `<h2>Kāla, the river of time, as a list</h2><p>Each person’s moments in story order. ✦ marks an assembly moment, where every thread meets.</p>${frames}`
     + Object.keys(PEOPLE).map(pid => {
       const mine = story.timeline.filter(n => n.cast.includes(pid));
       const ended = PEOPLE[pid].death != null ? ` Their thread ends after “${mine.at(-1)?.title}”.` : "";

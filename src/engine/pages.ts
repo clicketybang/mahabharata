@@ -32,8 +32,8 @@ export function renderHome(): string {
      ${fig({ x: 352, y: 234, s: .92, skin: SK.krishna, cloth: C.ochre, cloth2: C.madder, crown: "krishna", weapon: "reins", halo: true })}
      ${fig({ x: 272, y: 234, s: 1.02, skin: SK.arjuna, cloth: C.indigo, cloth2: C.ochre, crown: "kirita", weapon: "bow", armour: true, arrow: true })}</g>${leafSprig(40, 310, 1.3)}${leafSprig(720, 310, 1.3, 6)}</svg>
    <p class="lead">Each scene is a painted page. Scroll, and the camera moves through it. When a scene ends, follow a soul or go to a place — always onward in time.</p>
-   <div class="start-btns"><button class="kbtn primary" data-go="dice-hall">Begin at the Dice Hall</button><button class="kbtn" data-go="day-17">Enter Day 17</button><button class="kbtn" data-map="kala">Open the Maps</button></div>
-   <div class="rule"><span style="font-size:26px">⟶</span><span><b>The rule of the river:</b> choices move only forward in time, by character or by place. The past and future are reached through memories <b>↺</b> and omens <b>⟳</b> in the text.</span></div>
+   <div class="start-btns"><button class="kbtn primary" data-go="shakuntala">Begin at the beginning</button><button class="kbtn" data-go="dice-hall">Enter the Dice Hall</button><button class="kbtn" data-map="kala">Open the Maps</button></div>
+   <div class="rule"><span style="font-size:26px">⟶</span><span><b>The rule of the river:</b> choices move only forward in time, by character or by place. The past and future are reached through memories <b>↺</b> and omens <b>⟳</b> in the text, and older stories through tales told <b>◎</b>.</span></div>
   </div></div></div></section>`;
 }
 
@@ -60,7 +60,8 @@ function pathNoteHTML(id: string): string {
 }
 
 function ribbon(): string {
-  const via = ui.arrivedVia === "memory" ? "↺ You have stepped into a memory" : ui.arrivedVia === "omen" ? "⟳ You are glimpsing what is to come" : "◈ Opened from the index";
+  const tale = story.tales[ui.current];
+  const via = tale ? `◎ A tale told by ${story.people[tale.teller].n} to ${story.people[tale.listener].n}` : ui.arrivedVia === "memory" ? "↺ You have stepped into a memory" : ui.arrivedVia === "omen" ? "⟳ You are glimpsing what is to come" : "◈ Opened from the index";
   return `<div class="thr-ribbon" role="note">${via}${ui.returnStack.length ? ` — from “${ui.returnStack.at(-1)!.title}”` : ""}</div>`;
 }
 
@@ -68,7 +69,7 @@ function renderDrafted(id: string, sc: DraftedScene): string {
   const n = story.node[id];
   setLooks(pid => (story.people[pid] ? figureFor(pid, n.t) : undefined));
   return `<section class="page on">${ribbon()}<div class="stub"><div class="kframe">${BANDS}<div class="stub-inner">
-     ${vignette(sc.art, sc.artAlt, { icon: story.places[n.place].icon, names: n.cast.map(c => story.people[c].n), figs: n.cast.map(c => ({ ...figureFor(c, n.t), ...(n.look[c]?.weapon ? { weapon: n.look[c].weapon as FigureOpts["weapon"] } : {}), ...(n.look[c]?.seated ? { seated: true } : {}) })) })}<div class="scene-head" style="padding:18px 0 0"><div class="parva">${sc.parva} · ${placeName(n.place)}</div><h1 tabindex="-1">${n.title}</h1><div class="dev" lang="sa">${sc.dev}</div>${meds(n.cast, n.t)}${headButtons(id)}</div>
+     ${vignette(sc.art, sc.artAlt, { icon: story.places[n.place].icon, names: n.cast.map(c => story.people[c].n), figs: n.cast.map(c => ({ ...figureFor(c, n.t), ...(n.look[c]?.weapon ? { weapon: n.look[c].weapon as FigureOpts["weapon"] } : {}), ...(n.look[c]?.seated ? { seated: true } : {}) })) })}<div class="scene-head" style="padding:18px 0 0"><div class="parva">${sc.parva} · ${placeName(n.place)}</div><h1 tabindex="-1">${n.title}</h1><div class="dev" lang="sa">${sc.dev}</div>${meds(n.cast, n.t)}${toldBy(id)}${headButtons(id)}</div>
      ${pathNoteHTML(id)}<p class="text">${sc.text}</p><div class="unwritten">✎ Drafted. The painted, scroll-animated version of this page comes in a later sprint.</div>
    </div></div></div>${choicesHTML(id)}</section>`;
 }
@@ -79,7 +80,7 @@ function renderBuilt(id: string, sc: BuiltScene): string {
   const beats = sc.beats;
   return `<section class="page on">${ribbon()}
    <header class="scene-head"><div class="parva">${sc.parva} · ${placeName(n.place)}</div><h1 tabindex="-1">${n.title}</h1><div class="dev" lang="sa">${sc.dev}</div>
-     <p class="intro">${sc.intro}</p>${meds(n.cast, n.t)}${headButtons(id)}${pathNoteHTML(id)}<div class="scrollhint">scroll ↓ to unroll · scroll ↑ to go back</div></header>
+     <p class="intro">${sc.intro}</p>${meds(n.cast, n.t)}${toldBy(id)}${headButtons(id)}${pathNoteHTML(id)}<div class="scrollhint">scroll ↓ to unroll · scroll ↑ to go back</div></header>
    <div class="scrolly" id="scrolly" style="height:${sc.len * 100}vh"><div class="sticky"><div class="stage kframe" id="stage">${BANDS}
      <svg class="world" id="world" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sc.world()}</svg>
      ${sc.day ? `<div class="daylabel">${sc.day}</div>` : ""}<div class="prog" role="tablist" aria-label="Scene beats"><span class="updown" aria-hidden="true">↑↓</span>${beats.map((b, i) => `<i role="tab" tabindex="0" aria-label="Go to: ${b.title}" data-beat="${i}"></i>`).join("")}</div>
@@ -87,7 +88,33 @@ function renderBuilt(id: string, sc: BuiltScene): string {
    </div></div></div>${choicesHTML(id)}</section>`;
 }
 
+/** "Told by Vaiśampāyana to Janamejaya": who is speaking (when the text tells it out of order, the Sources drawer says so) */
+function toldBy(id: string): string {
+  const m = story.meta[id]; if (!m?.narr) return "";
+  return `<div class="toldby"><span class="who">🗣 ${m.narr}</span></div>`;
+}
+
+/** a told tale's part, in the told-tale register (Sprint 5, D3): off the timeline, no choices, a way back */
+export function renderTale(id: string): string {
+  const t = story.tales[id], parts = Object.values(story.tales).filter(x => x.tale === t.tale).sort((a, b) => a.part - b.part);
+  const prev = parts.find(x => x.part === t.part - 1), next = parts.find(x => x.part === t.part + 1), host = story.node[t.told_in];
+  const figs = t.cast.map(c => ({ ...figureFor(c.id), ...(c.pose ? { weapon: c.pose as FigureOpts["weapon"] } : {}), ...(c.seated ? { seated: true } : {}) }));
+  setLooks(pid => (story.people[pid] ? figureFor(pid) : undefined));
+  const back = ui.returnStack.length
+    ? `<button class="kbtn" data-crumb="${ui.returnStack.length - 1}">${"↩"} Return to “${ui.returnStack.at(-1)!.title}”</button>`
+    : `<button class="kbtn" data-go="${t.told_in}">Go to where it is told: “${host.title}”</button>`;
+  return `<section class="page on">${ribbon()}<div class="stub tale-reg"><div class="kframe">${BANDS}<div class="stub-inner">
+     ${vignette(t.art, t.art_alt, { icon: story.places[t.setting].icon, names: t.cast.map(c => story.people[c.id].n), figs })}
+     <div class="scene-head" style="padding:18px 0 0"><div class="parva">◎ ${t.tale_title} · part ${t.part} of ${t.of} · set in ${placeName(t.setting)}</div><h1 tabindex="-1">${t.title}</h1><div class="dev" lang="sa">${t.dev}</div>${meds(t.cast.map(c => c.id))}
+     <div class="toldby"><span class="who">🗣 ${story.people[t.teller].n} tells ${story.people[t.listener].n}, in “${host.title}”</span></div>
+     <p class="srcline">${t.ce_ref.label} · unverified${t.debate_note ? ` · ${t.debate_note}` : ""}</p></div>
+     <p class="text">${t.text}</p>
+     <nav class="tale-nav" aria-label="Parts of the tale">${prev ? `<button class="kbtn" data-tale-go="${prev.id}">← ${prev.title}</button>` : ""}${next ? `<button class="kbtn primary" data-tale-go="${next.id}">Part ${next.part}: ${next.title} →</button>` : `<span class="tale-end">The tale ends here.</span>`}${back}</nav>
+   </div></div></div></section>`;
+}
+
 export function renderScene(id: string): string {
+  if (story.tales[id]) return renderTale(id);
   const sc = story.scenes[id];
   return sc.kind === "built" ? renderBuilt(id, sc) : renderDrafted(id, sc);
 }

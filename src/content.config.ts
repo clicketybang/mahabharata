@@ -5,7 +5,7 @@ import { defineCollection } from "astro:content";
 import { glob, file } from "astro/loaders";
 import { z } from "astro/zod";
 
-const POSES = ["bow", "mace", "reins", "dice", "point", "plead", "fist", "grab", "none", "namaste", "bless", "mourn", "cradle", "staff", "sword", "spear", "discus", "conch", "garland", "pot", "basket"] as const;
+const POSES = ["bow", "mace", "reins", "dice", "point", "plead", "fist", "grab", "none", "namaste", "bless", "mourn", "cradle", "staff", "sword", "spear", "discus", "conch", "garland", "pot", "basket", "noose"] as const;
 const AGES = ["baby", "child", "teen", "adult", "old"] as const;
 const id = z.string().regex(/^[a-z0-9-]+$/, "ids are lowercase-kebab");
 
@@ -49,6 +49,25 @@ const moments = defineCollection({
     // drafted scenes
     art: z.string().optional(),
     art_alt: z.string().optional(), // what the vignette shows, for screen readers (required for drafted moments; validator)
+  }),
+});
+
+/* told tales (Sprint 5, D3): stories told inside a moment — upākhyānas. They are OFF the timeline: no story time, no
+   end-of-scene choices; a reader reaches part 1 only through a ◎ <Tale> link in the moment where it is told, walks the
+   parts in order, and returns. Checked by scripts/validate.mjs (tale-told). */
+const tales = defineCollection({
+  loader: glob({ pattern: "**/*.mdx", base: "./src/content/tales" }),
+  schema: z.object({
+    tale: id, tale_title: z.string(), part: z.number().int().min(1), of: z.number().int().min(1),
+    title: z.string(), dev: z.string(),
+    told_in: id, teller: id, listener: id, // the moment it is told in, and who tells whom (both in that moment's cast)
+    setting: id, // where the tale happens (a place; tales don't light the map)
+    cast: z.array(z.object({ id, pose: z.enum(POSES).optional(), seated: z.boolean().optional() })).min(1),
+    ce_ref: z.object({ parva: z.number().int().min(1).max(18), adhyaya: z.string(), label: z.string(), verified: z.boolean().default(false) }),
+    debate_note: z.string().optional(),
+    content_notes: z.array(z.string()).default([]),
+    art: z.string().optional(),
+    art_alt: z.string(),
   }),
 });
 
@@ -115,4 +134,4 @@ const tellings = defineCollection({
   }),
 });
 
-export const collections = { moments, people, places, families, edges, tellings };
+export const collections = { moments, tales, people, places, families, edges, tellings };

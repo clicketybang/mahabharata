@@ -9,8 +9,8 @@ export const store = {
 };
 
 export const story: Story = {
-  places: {}, cert: {}, bandOrder: [], people: {}, families: {}, timeline: [], node: {},
-  scenes: {}, meta: {}, assembly: new Set(), tiers: [],
+  places: {}, cert: {}, bandOrder: [], people: {}, families: {}, timeline: [], telling: [], node: {},
+  scenes: {}, meta: {}, assembly: new Set(), tiers: [], tales: {},
 };
 
 /** the reader's progress — keys kept from the prototype so existing readers keep their path */
@@ -29,7 +29,7 @@ export const progress = {
 };
 
 export type MapTab = "kala" | "desha" | "patra" | "marga" | "smriti";
-export type Arrival = "memory" | "omen" | "index" | null;
+export type Arrival = "memory" | "omen" | "index" | "tale" | null;
 
 export const ui = {
   current: "home",

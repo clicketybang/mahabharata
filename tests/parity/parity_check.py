@@ -148,6 +148,29 @@ def run(viewport, label):
         page.click(".mtab[data-t='kala']"); page.wait_for_timeout(200)
         n_assembly = sum("\nassembly: true" in open(os.path.join(MOMENTS, f)).read() for f in os.listdir(MOMENTS))
         check(f"{label}: Kāla marks assembly moments (✦)", page.evaluate("document.querySelectorAll('#kalaSvg .knode path[d^=\"M0 -9\"]').length") == n_assembly, f"expected {n_assembly}")
+
+        # Sprint 5: tales told (◎); story order only (owner, 2026-12-06)
+        check(f"{label}: Kāla has no telling-order toggle or narration lane", page.query_selector("#kalaOrder") is None)
+        cols = "[...document.querySelectorAll('#kalaSvg .knode')].map(g => g.dataset.node)"
+        o = page.evaluate(cols)
+        check(f"{label}: Kāla is in story order (Śakuntalā first, Naimiṣa last)", o[0] == "shakuntala" and o[-1] == "naimisha", str(o[:1] + o[-1:]))
+        page.evaluate("document.querySelector('#kalaSvg [data-tale-open=\"nala-1\"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))"); page.wait_for_timeout(500)
+        check(f"{label}: the ◎ Nala cartouche on Kāla opens the tale", page.evaluate("location.hash") == "#nala-1" and not page.is_visible("#maps.on"))
+        # ◎ round trip from the moment where the tale is told
+        page.goto(f"http://127.0.0.1:{PORT}/#brihadashva"); page.reload(); page.wait_for_selector(".scene-head h1")
+        page.evaluate("scrollTo(0, Math.min(300, document.documentElement.scrollHeight - innerHeight))"); page.wait_for_timeout(200)
+        y0 = page.evaluate("scrollY")
+        page.evaluate("document.querySelector('a.tale-link').click()"); page.wait_for_timeout(400)  # a script click: no scroll-into-view first
+        check(f"{label}: ◎ link opens part 1 in the told-tale register", page.evaluate("location.hash") == "#nala-1" and page.is_visible(".tale-reg") and "A tale told by Bṛhadaśva" in page.inner_text(".thr-ribbon"))
+        check(f"{label}: a told tale has no end-of-scene choices", len(page.query_selector_all(".choice")) == 0)
+        shot(page, f"{label}-09-tale")
+        page.click("[data-tale-go='nala-2']"); page.wait_for_timeout(300)
+        check(f"{label}: next part keeps the way back", page.evaluate("location.hash") == "#nala-2" and page.is_visible("#crumbs.on"))
+        page.click(".tale-nav [data-crumb]"); page.wait_for_timeout(500)
+        check(f"{label}: return lands at the same place in the moment", page.evaluate("location.hash") == "#brihadashva" and abs(page.evaluate("scrollY") - y0) < 4, f"{y0} → {page.evaluate('scrollY')}")
+        # home page start (D7)
+        page.goto(f"http://127.0.0.1:{PORT}/"); page.wait_for_selector(".start-btns")
+        check(f"{label}: home starts at the beginning; no 'teller' start", page.get_attribute(".start-btns .primary", "data-go") == "shakuntala" and "Begin at the beginning" in page.inner_text(".start-btns .primary") and page.query_selector(".start-btns [data-go='naimisha']") is None)
         browser.close()
 
 
