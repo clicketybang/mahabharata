@@ -2,6 +2,7 @@
    Sprint 6 (focus + context): at most 8 named lines by default (the scene's people, anyone followed, the era's main
    threads), everyone else gathered into family ribbons that unfold on tap; "All lines" shows everyone; three zoom
    levels (eras → books → moments); rows with nothing in view shrink to a labelled hairline. */
+import { tlog } from "../testlog";
 import { C, defs } from "../../art/palette";
 import { placeIcon } from "../../art/places";
 import { story, progress, ui, store } from "../state";
@@ -37,7 +38,7 @@ let centreOn: number | null = null; // a moment index to centre after a zoom
 let visibleRows: Set<string> | null = null; // rows with something in view (D6); null = not measured yet
 
 export function setKalaZoom(z: Zoom, aroundMoment?: number): void {
-  store.set("m6.kalaZoom", z); centreOn = aroundMoment ?? null; visibleRows = null; renderKala();
+  tlog("kala-zoom", { to: z }); store.set("m6.kalaZoom", z); centreOn = aroundMoment ?? null; visibleRows = null; renderKala();
 }
 const zoomBy = (d: 1 | -1) => { const k = ZOOMS.indexOf(kalaZoom()) + d; if (k >= 0 && k < ZOOMS.length) setKalaZoom(ZOOMS[k], centreIndex()); };
 let lastCentre = -1;
@@ -260,8 +261,8 @@ export function renderKala(): void {
     const t = e.target as Element;
     const n = t.closest<SVGGElement>("[data-node]"); if (n) { nodeInfo(n.dataset.node ?? ""); return; }
     const z = t.closest<SVGGElement>("[data-zoomto]"); if (z) { const i = Number(z.dataset.zoomto); setKalaZoom(zoom === "eras" ? "parvas" : "moments", i); return; }
-    const p = t.closest<SVGGElement>("[data-person]"); if (p) { ui.kalaHL = ui.kalaHL === p.dataset.person ? null : p.dataset.person ?? null; renderKala(); return; }
-    const r = t.closest<SVGGElement>("[data-family]"); if (r) { const f = r.dataset.family ?? ""; ui.kalaFamilies = ui.kalaFamilies.includes(f) ? ui.kalaFamilies.filter(x => x !== f) : [...ui.kalaFamilies, f]; renderKala(); return; }
+    const p = t.closest<SVGGElement>("[data-person]"); if (p) { tlog("kala-follow", { id: p.dataset.person }); ui.kalaHL = ui.kalaHL === p.dataset.person ? null : p.dataset.person ?? null; renderKala(); return; }
+    const r = t.closest<SVGGElement>("[data-family]"); if (r) { const f = r.dataset.family ?? ""; tlog("kala-ribbon", { family: f, open: !ui.kalaFamilies.includes(f) }); ui.kalaFamilies = ui.kalaFamilies.includes(f) ? ui.kalaFamilies.filter(x => x !== f) : [...ui.kalaFamilies, f]; renderKala(); return; }
     const tl = t.closest<SVGGElement>("[data-tale-open]"); if (tl) openTaleFromMaps(tl.dataset.taleOpen ?? "");
   });
   $("#kalaText").innerHTML = kalaText();
@@ -285,7 +286,7 @@ function syncZoomBar(): void {
     const b = (e.target as Element).closest<HTMLButtonElement>("button"); if (!b) return;
     if (b.dataset.zoom) setKalaZoom(b.dataset.zoom as Zoom, centreIndex());
     else if (b.dataset.zoomstep) zoomBy(Number(b.dataset.zoomstep) as 1 | -1);
-    else if (b.hasAttribute("data-alllines")) { store.set("m6.allLines", !allLines()); renderKala(); }
+    else if (b.hasAttribute("data-alllines")) { tlog("kala-all-lines", { on: !allLines() }); store.set("m6.allLines", !allLines()); renderKala(); }
   });
   // keyboard − and =, Ctrl/⌘ + wheel, and a two-finger pinch (D5)
   document.addEventListener("keydown", e => {

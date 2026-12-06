@@ -1,5 +1,6 @@
 /* Navigation: going to a moment (with the 21+ gate), the breadcrumb return stack, per-scene wiring. */
 import { story, progress, ui, store, type GoOptions } from "./state";
+import { logPage } from "./testlog";
 import { renderHome, renderScene, decorateJumps } from "./pages";
 import { frame, scrollToP } from "./camera";
 import { openOverlay } from "./focus";
@@ -14,6 +15,7 @@ export function go(id: string, opts: GoOptions = {}): void {
     return;
   }
   ui.arrivedVia = opts.via || null; ui.current = id; ui.lastBeat = -1;
+  logPage(id);
   $("#app").innerHTML = id === "home" ? renderHome() : renderScene(id);
   document.body.classList.toggle("threshold", !!ui.arrivedVia && ui.returnStack.length > 0);
   $("#bmBtn").style.display = id === "home" || story.tales[id] ? "none" : "flex";

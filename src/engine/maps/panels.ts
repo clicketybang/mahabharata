@@ -1,4 +1,5 @@
 /* PĀTRA (souls), MĀRGA (the reader's path) and SMṚTI (bookmarks). */
+import { markHow } from "../testlog";
 import { story, progress } from "../state";
 import { headSVG, placeBadge, placeName } from "../badges";
 import { $ } from "../util";
@@ -28,6 +29,6 @@ export function renderSmriti(): void {
   $("#smriti").innerHTML = `<div class="marks">${marks.slice().reverse().map((m, i) => `<button class="mark" data-mk="${marks.length - 1 - i}"><div class="ic">${placeBadge(story.node[m.id].place)}</div><div><b>${m.where}</b><small style="color:var(--muted)">${story.node[m.id].title}</small>${m.note ? `<div class="note">${m.note}</div>` : ""}</div></button>`).join("")}</div>`;
   $("#smriti").onclick = e => {
     const b = (e.target as Element).closest<HTMLElement>("[data-mk]"); if (!b) return;
-    const m = marks[+(b.dataset.mk ?? 0)]; dismissOverlay($("#maps")); go(m.id, { at: m.p });
+    const m = marks[+(b.dataset.mk ?? 0)]; dismissOverlay($("#maps")); markHow("bookmark"); go(m.id, { at: m.p });
   };
 }

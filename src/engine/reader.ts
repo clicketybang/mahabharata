@@ -1,6 +1,7 @@
 /* The reader: boots the engine and wires global events.
    Modules: state · data · pages · camera · nav · overlays · maps/{index,kala,desha,panels} · badges · rule.
    All story data arrives from the content collections (see src/pages/index.astro). */
+import { tlog, markHow, installTestMode } from "./testlog";
 import { tiles, corners } from "../art/tiles";
 import { story, progress, ui, store } from "./state";
 import { loadData, readBodies } from "./data";
@@ -55,16 +56,17 @@ function onClick(e: MouseEvent): void {
     dismissOverlay($("#maps")); dismissOverlay($("#soul"));
     const to = g.dataset.go ?? "home", cur = story.node[ui.current];
     if (fromOverlay && to !== ui.current && (cur || story.tales[ui.current])) ui.returnStack.push({ id: ui.current, y: scrollY, title: titleOf(ui.current) });
+    markHow(fromOverlay ? ($("#soul").classList.contains("on") ? "soul" : "maps") : to === "home" ? "home" : "link");
     go(to, fromOverlay && ui.returnStack.length ? { via: "index" } : {});
     return;
   }
   const m = t.closest<HTMLElement>("[data-map]");
-  if (m) { openMaps(m.dataset.map); return; }
+  if (m) { tlog("maps", { from: ui.current, tab: m.dataset.map ?? "" }); openMaps(m.dataset.map); return; }
   // ◎ a tale told (Sprint 5, D3): step out of the timeline into the tale, keeping a way back
   const tl = t.closest<HTMLAnchorElement>("a.tale-link");
-  if (tl) { e.preventDefault(); ui.returnStack.push({ id: ui.current, y: scrollY, title: titleOf(ui.current) }); go(tl.dataset.tale ?? "", { via: "tale" }); return; }
+  if (tl) { e.preventDefault(); ui.returnStack.push({ id: ui.current, y: scrollY, title: titleOf(ui.current) }); markHow("tale"); go(tl.dataset.tale ?? "", { via: "tale" }); return; }
   const tg = t.closest<HTMLElement>("[data-tale-go]");
-  if (tg) { go(tg.dataset.taleGo ?? "", { via: "tale" }); return; }
+  if (tg) { markHow("tale-next"); go(tg.dataset.taleGo ?? "", { via: "tale" }); return; }
   const j = t.closest<HTMLAnchorElement>("a.jump");
   if (j) {
     e.preventDefault();
@@ -72,22 +74,23 @@ function onClick(e: MouseEvent): void {
     const to = j.dataset.to ?? "", sc = story.scenes[to];
     const at = j.dataset.anchor && sc?.kind === "built" ? sc.anchors[j.dataset.anchor] : (j.dataset.at != null ? +j.dataset.at : null);
     const via = story.node[to].t < story.node[ui.returnStack.at(-1)!.id].t ? "memory" : "omen";
-    go(to, { at, via });
+    markHow(via); go(to, { at, via });
     return;
   }
   const c = t.closest<HTMLButtonElement>("[data-choose]");
   if (c && !c.disabled) {
     const ch = choicesFor(ui.current)[+(c.dataset.choose ?? 0)];
     progress.path.push({ from: ui.current, to: ch.to.id, by: ch.by, ref: ch.ref, note: "", t: Date.now() });
+    tlog("choice", { from: ui.current, to: ch.to.id, by: ch.by, ref: ch.ref }); markHow("choice");
     progress.save(); ui.returnStack = []; go(ch.to.id);
     return;
   }
   const src = t.closest<HTMLElement>("[data-src]");
-  if (src) { openSources(src.dataset.src ?? ""); return; }
+  if (src) { tlog("sources", { id: src.dataset.src ?? "" }); openSources(src.dataset.src ?? ""); return; }
   const rc = t.closest<HTMLElement>("[data-capjump]");
   if (rc) { scrollToP(+(rc.dataset.capjump ?? 0)); return; }
   const cr = t.closest<HTMLElement>("[data-crumb]");
-  if (cr) { const k = +(cr.dataset.crumb ?? 0), r = ui.returnStack[k]; ui.returnStack = ui.returnStack.slice(0, k); go(r.id, { y: r.y }); }
+  if (cr) { const k = +(cr.dataset.crumb ?? 0), r = ui.returnStack[k]; ui.returnStack = ui.returnStack.slice(0, k); markHow("return"); go(r.id, { y: r.y }); }
 }
 
 function bookmark(): void {
@@ -107,14 +110,14 @@ export function startReader(data: ReaderData): void {
   let ticking = false;
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { frame(); ticking = false; }); } }, { passive: true });
   addEventListener("resize", frame);
-  addEventListener("popstate", () => { const id = location.hash.slice(1) || "home"; if (id !== ui.current) go(id); });
+  addEventListener("popstate", () => { const id = location.hash.slice(1) || "home"; if (id !== ui.current) { markHow("history"); go(id); } });
   document.addEventListener("click", onClick);
   // ◎ a tale opened from the Kāla chart
   document.addEventListener("m5:opentale", e => {
     const id = (e as CustomEvent<string>).detail; if (!story.tales[id]) return;
     dismissOverlay($("#maps"));
     if (ui.current !== "home") ui.returnStack.push({ id: ui.current, y: scrollY, title: titleOf(ui.current) });
-    go(id, { via: "tale" });
+    markHow("tale-kala"); go(id, { via: "tale" });
   });
   installKeyboard(() => $("#gateNo").click());
 
@@ -123,15 +126,15 @@ export function startReader(data: ReaderData): void {
   ui.reduced = rm.matches;
   rm.addEventListener("change", () => { ui.reduced = rm.matches; ui.lastBeat = -1; frame(); });
 
-  $("#brand").onclick = () => go("home");
+  $("#brand").onclick = () => { markHow("home"); go("home"); };
   $("#mOk").onclick = () => closeModal(true);
   $("#mCancel").onclick = () => closeModal(false);
   $("#bmBtn").onclick = bookmark;
-  $("#mapBtn").onclick = () => openMaps();
+  $("#mapBtn").onclick = () => { tlog("maps", { from: ui.current, tab: ui.mapTab }); openMaps(); };
   $("#mapClose").onclick = () => closeOverlay($("#maps"));
   const tabs = $$(".mtab");
   const pickTab = (b: HTMLElement) => {
-    ui.mapTab = b.dataset.t as MapTab;
+    ui.mapTab = b.dataset.t as MapTab; tlog("maps-tab", { tab: ui.mapTab });
     if (ui.mapTab !== "kala") { ui.kalaHL = null; ui.kalaPlace = null; }
     renderMaps(); b.focus();
   };
@@ -150,6 +153,7 @@ export function startReader(data: ReaderData): void {
 
   applyKalamkari();
   installTips();
+  installTestMode();
   const h = location.hash.slice(1);
   go(h && (story.scenes[h] || story.tales[h]) ? h : "home");
 }
