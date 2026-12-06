@@ -42,6 +42,8 @@ export const ui = {
   mapTab: "kala" as MapTab,
   kalaHL: null as string | null,
   kalaPlace: null as string | null,
+  /** family ribbons the reader has unfolded on Kāla (this visit) */
+  kalaFamilies: [] as string[],
 };
 
 export interface GoOptions { via?: Arrival; at?: number | null; y?: number }
