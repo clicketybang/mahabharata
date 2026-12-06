@@ -32,7 +32,7 @@ export function renderHome(): string {
      ${fig({ x: 352, y: 234, s: .92, skin: SK.krishna, cloth: C.ochre, cloth2: C.madder, crown: "krishna", weapon: "reins", halo: true })}
      ${fig({ x: 272, y: 234, s: 1.02, skin: SK.arjuna, cloth: C.indigo, cloth2: C.ochre, crown: "kirita", weapon: "bow", armour: true, arrow: true })}</g>${leafSprig(40, 310, 1.3)}${leafSprig(720, 310, 1.3, 6)}</svg>
    <p class="lead">Each scene is a painted page. Scroll, and the camera moves through it. When a scene ends, follow a soul or go to a place — always onward in time.</p>
-   <div class="start-btns"><button class="kbtn primary" data-go="shakuntala">Begin at the beginning</button><button class="kbtn" data-go="naimisha">Begin with the teller</button><button class="kbtn" data-go="dice-hall">Enter the Dice Hall</button><button class="kbtn" data-map="kala">Open the Maps</button></div>
+   <div class="start-btns"><button class="kbtn primary" data-go="shakuntala">Begin at the beginning</button><button class="kbtn" data-go="dice-hall">Enter the Dice Hall</button><button class="kbtn" data-map="kala">Open the Maps</button></div>
    <div class="rule"><span style="font-size:26px">⟶</span><span><b>The rule of the river:</b> choices move only forward in time, by character or by place. The past and future are reached through memories <b>↺</b> and omens <b>⟳</b> in the text, and older stories through tales told <b>◎</b>.</span></div>
   </div></div></div></section>`;
 }
@@ -88,10 +88,10 @@ function renderBuilt(id: string, sc: BuiltScene): string {
    </div></div></div>${choicesHTML(id)}</section>`;
 }
 
-/** "Told by Vaiśampāyana to Janamejaya", and, when the telling clock differs from the story clock, when it is told */
+/** "Told by Vaiśampāyana to Janamejaya": who is speaking (when the text tells it out of order, the Sources drawer says so) */
 function toldBy(id: string): string {
   const m = story.meta[id]; if (!m?.narr) return "";
-  return `<div class="toldby"><span class="who">🗣 ${m.narr.replace(" tells ", " tells ")}</span>${m.narrNote ? `<span class="clocks"><b>Two clocks.</b> ${m.narrNote}</span>` : ""}</div>`;
+  return `<div class="toldby"><span class="who">🗣 ${m.narr}</span></div>`;
 }
 
 /** a told tale's part, in the told-tale register (Sprint 5, D3): off the timeline, no choices, a way back */

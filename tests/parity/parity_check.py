@@ -149,16 +149,11 @@ def run(viewport, label):
         n_assembly = sum("\nassembly: true" in open(os.path.join(MOMENTS, f)).read() for f in os.listdir(MOMENTS))
         check(f"{label}: Kāla marks assembly moments (✦)", page.evaluate("document.querySelectorAll('#kalaSvg .knode path[d^=\"M0 -9\"]').length") == n_assembly, f"expected {n_assembly}")
 
-        # Sprint 5: the frames of the telling, story / telling order, tales told
-        check(f"{label}: Kāla shows the frames of the telling", page.evaluate("['Ugraśravas tells the sages of Naimiṣa','Vaiśampāyana tells King Janamejaya','Sañjaya tells the blind king'].every(t => [...document.querySelectorAll('#kalaSvg [data-tip]')].some(g => g.dataset.tip === t))"))
+        # Sprint 5: tales told (◎); story order only (owner, 2026-12-06)
+        check(f"{label}: Kāla has no telling-order toggle or narration lane", page.query_selector("#kalaOrder") is None)
         cols = "[...document.querySelectorAll('#kalaSvg .knode')].map(g => g.dataset.node)"
         o = page.evaluate(cols)
-        check(f"{label}: story order: the Gītā comes before Bhīṣma's fall", o.index("gita") < o.index("bhishma-fall"))
-        page.click("#kalaOrder [data-korder=telling]"); page.wait_for_timeout(500)
-        o = page.evaluate(cols)
-        check(f"{label}: telling order: the Gītā comes after Bhīṣma's fall, Naimiṣa first", o.index("gita") > o.index("bhishma-fall") and o[0] == "naimisha", str(o[:3]))
-        check(f"{label}: the order toggle shows its state", page.get_attribute("#kalaOrder [data-korder=telling]", "aria-pressed") == "true")
-        page.click("#kalaOrder [data-korder=story]"); page.wait_for_timeout(500)
+        check(f"{label}: Kāla is in story order (Śakuntalā first, Naimiṣa last)", o[0] == "shakuntala" and o[-1] == "naimisha", str(o[:1] + o[-1:]))
         page.evaluate("document.querySelector('#kalaSvg [data-tale-open=\"nala-1\"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))"); page.wait_for_timeout(500)
         check(f"{label}: the ◎ Nala cartouche on Kāla opens the tale", page.evaluate("location.hash") == "#nala-1" and not page.is_visible("#maps.on"))
         # ◎ round trip from the moment where the tale is told
@@ -175,7 +170,7 @@ def run(viewport, label):
         check(f"{label}: return lands at the same place in the moment", page.evaluate("location.hash") == "#brihadashva" and abs(page.evaluate("scrollY") - y0) < 4, f"{y0} → {page.evaluate('scrollY')}")
         # home page start (D7)
         page.goto(f"http://127.0.0.1:{PORT}/"); page.wait_for_selector(".start-btns")
-        check(f"{label}: home starts at the beginning", page.get_attribute(".start-btns .primary", "data-go") == "shakuntala" and "Begin at the beginning" in page.inner_text(".start-btns .primary"))
+        check(f"{label}: home starts at the beginning; no 'teller' start", page.get_attribute(".start-btns .primary", "data-go") == "shakuntala" and "Begin at the beginning" in page.inner_text(".start-btns .primary") and page.query_selector(".start-btns [data-go='naimisha']") is None)
         browser.close()
 
 

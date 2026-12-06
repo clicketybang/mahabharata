@@ -147,16 +147,12 @@ with sync_playwright() as pw:
     a, b = cam_at(.16), cam_at(.30)
     check("Full motion (default): camera moves within a beat", a != b)
 
-    # Sprint 5: a ◎ tale link and the Kāla order toggle by keyboard
+    # Sprint 5: a ◎ tale link by keyboard
     page.goto(BASE + "#brihadashva"); page.reload(); page.wait_for_selector(".scene-head h1")
     check("Tab reaches the ◎ tale link", tab_to(page, "a.matches('a.tale-link')"))
     page.keyboard.press("Enter"); page.wait_for_timeout(400)
     check("Enter opens the tale; focus on its title", page.evaluate("location.hash") == "#nala-1" and page.evaluate("document.activeElement.tagName") == "H1")
     check("Tab reaches the next part of the tale", tab_to(page, "a.dataset.taleGo === 'nala-2'"))
-    page.click("#mapBtn"); page.wait_for_selector("#maps.on"); page.wait_for_timeout(400)
-    page.focus("#kalaOrder [data-korder=telling]"); page.keyboard.press("Enter"); page.wait_for_timeout(500)
-    check("The Kāla order toggle works from the keyboard", page.get_attribute("#kalaOrder [data-korder=telling]", "aria-pressed") == "true")
-    page.focus("#kalaOrder [data-korder=story]"); page.keyboard.press("Enter"); page.wait_for_timeout(300)
     browser.close()
 
 httpd.shutdown()

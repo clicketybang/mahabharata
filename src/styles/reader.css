@@ -366,11 +366,9 @@ svg [role=button]:focus-visible>:is(rect,circle):first-of-type{stroke:var(--acce
   background:var(--ink);color:var(--capbg);font-family:var(--fl);font-size:16px;line-height:1.2;padding:4px 10px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.25);white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
 #tip.on{opacity:1;transform:none}
 
-/* Sprint 5: who is telling this, the two clocks, tales told (◎) */
+/* Sprint 5: who is telling this; tales told (◎) */
 .toldby{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;margin:10px auto 0;max-width:640px;font-size:15px;color:var(--muted)}
 .toldby .who{font-family:var(--fl);font-size:16px;color:var(--accent2);background:color-mix(in srgb,var(--capbg) 80%,transparent);border:1px solid var(--line);border-radius:14px;padding:2px 12px}
-.toldby .clocks{flex-basis:100%;text-align:center;font-style:italic}
-.toldby .clocks b{font-style:normal;font-family:var(--fl);color:var(--accent)}
 a.tale-link{color:var(--accent2);text-decoration:underline;text-decoration-style:double;text-underline-offset:3px;font-weight:500}
 a.tale-link .kind{font-family:var(--fl);font-size:.8em;margin-left:6px;padding:0 6px;border-radius:8px;background:var(--accent2);color:var(--capbg);text-decoration:none;display:inline-block}
 .tale-reg .kframe{background:color-mix(in srgb,var(--bg2) 70%,var(--bg))}
@@ -379,7 +377,3 @@ a.tale-link .kind{font-family:var(--fl);font-size:.8em;margin-left:6px;padding:0
 .srcline{font-size:14px;color:var(--muted);text-align:center;margin:6px 0 0}
 .tale-nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:22px 0 6px}
 .tale-end{font-family:var(--fl);color:var(--muted);align-self:center}
-#kalaOrder{position:absolute;bottom:10px;left:146px;z-index:4;display:flex;gap:6px;box-shadow:var(--capshadow);border-radius:16px}
-#kalaOrder .kbtn{padding:4px 12px;font-size:14px;background:var(--capbg)}
-#kalaOrder .kbtn[aria-pressed="true"]{background:var(--accent2);color:var(--capbg)}
-@media (max-width:760px){#kalaOrder{bottom:8px;left:54px}#kalaOrder .kbtn{font-size:12px;padding:3px 8px}}

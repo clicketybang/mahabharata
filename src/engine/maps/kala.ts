@@ -1,7 +1,7 @@
 /* KĀLA — the river of lives: one line per person through places (rows) and moments (columns). */
 import { C, defs } from "../../art/palette";
 import { placeIcon } from "../../art/places";
-import { story, progress, ui, store } from "../state";
+import { story, progress, ui } from "../state";
 import { headSVG, placeName } from "../badges";
 import { $ } from "../util";
 import { siteOf } from "../data";
@@ -18,18 +18,10 @@ function lifeAt(pid: string, TL: typeof story.timeline): (string | null)[] {
   });
 }
 
-/* the three frames of the telling (Sprint 5, D2): outermost first */
-const FRAME_LABEL: Record<string, string> = { "Ugraśravas": "Ugraśravas tells the sages of Naimiṣa", "Vaiśampāyana": "Vaiśampāyana tells King Janamejaya", "Sañjaya": "Sañjaya tells the blind king", "Nārada": "Nārada tells Yudhiṣṭhira" };
-const FRAME_FILL = [C.ochreL, C.rose, C.indigoL];
-
-/** story order (when it happened) or telling order (where it falls in the text), remembered on this device */
-export function kalaOrder(): "story" | "telling" { return store.get<string>("m5.kalaOrder", "story") === "telling" ? "telling" : "story"; }
-
 export function renderKala(): void {
-  const telling = kalaOrder() === "telling";
-  const TL = telling ? story.telling : story.timeline, BAND_ORDER = story.bandOrder, PEOPLE = story.people, NODE = story.node;
-  // y: eras ribbon (26–50) · the frames of the telling (56–94) · tales told (98–118) · rows from y0
-  const avail = $("#kalaScroll").clientHeight || 700, colW = innerWidth < 700 ? 96 : 118, x0 = 70, y0 = 134;
+  const TL = story.timeline, BAND_ORDER = story.bandOrder, PEOPLE = story.people, NODE = story.node;
+  // y: eras ribbon (26–50) · tales told ◎ (56–76) · rows from y0
+  const avail = $("#kalaScroll").clientHeight || 700, colW = innerWidth < 700 ? 96 : 118, x0 = 70, y0 = 92;
   const bandH = Math.max(38, Math.min(74, (avail - y0 - 18) / BAND_ORDER.length)), W = x0 * 2 + colW * (TL.length - 1), H = y0 + bandH * BAND_ORDER.length + 30;
   const X = (i: number) => x0 + i * colW, BY = (pl: string) => y0 + BAND_ORDER.indexOf(pl) * bandH + bandH / 2;
   const order = Object.keys(PEOPLE).filter(p => !PEOPLE[p].minor); // one-scene figures get no line
@@ -46,26 +38,15 @@ export function renderKala(): void {
   let s = `${defs()}<rect width="${W}" height="${H}" fill="${C.paper}"/>`;
   // bands
   BAND_ORDER.forEach((pl, b) => { s += `<rect x="0" y="${y0 + b * bandH}" width="${W}" height="${bandH}" fill="${pl === ui.kalaPlace ? C.ochreL : (b % 2 ? C.paper2 : C.paper)}" opacity="${pl === ui.kalaPlace ? .45 : .6}"/>`; });
-  // eras ribbon (story order) or parvas ribbon (telling order: the books of the text)
+  // eras ribbon
   const eras: { e: string; a: number; b: number }[] = [];
-  TL.forEach((n, i) => { const key = telling ? (story.scenes[n.id]?.parva ?? n.era) : n.era, last = eras.at(-1); if (!last || last.e !== key) eras.push({ e: key, a: i, b: i }); else last.b = i; });
+  TL.forEach((n, i) => { const last = eras.at(-1); if (!last || last.e !== n.era) eras.push({ e: n.era, a: i, b: i }); else last.b = i; });
   eras.forEach((r, k) => { const a = X(r.a) - colW / 2 + 6, b = X(r.b) + colW / 2 - 6; s += `<path d="M${a} 26 H${b}" stroke="${k % 2 ? C.gold : C.rose}" stroke-width="10" stroke-linecap="round" opacity=".55"/><text x="${(a + b) / 2}" y="50" text-anchor="middle" style="font-family:var(--fl)" font-size="15" fill="${C.ink}" opacity=".8">${r.e}</text>`; });
-  // the frames of the telling: who tells each moment, nested (Sprint 5, D2)
-  for (let d = 0; d < 3; d++) {
-    const segs: { who: string; a: number; b: number }[] = [];
-    TL.forEach((n, i) => { const who = n.frames[d]; const last = segs.at(-1); if (!who) return; if (last && last.who === who && last.b === i - 1) last.b = i; else segs.push({ who, a: i, b: i }); });
-    segs.forEach(g => {
-      const a = X(g.a) - colW / 2 + 3, b = X(g.b) + colW / 2 - 3, y = 56 + d * 13, label = FRAME_LABEL[g.who] ?? `${g.who} tells`;
-      // the label repeats along long bands, so it is always in view while scrolling
-      let txt = ""; for (let x = a + 10; x + 200 < b || x === a + 10; x += 900) if (b - a > 150) txt += `<text x="${x}" y="${y + 9.5}" style="font-family:var(--fl)" font-size="11" fill="${C.ink}">${label}</text>`;
-      s += `<g data-tip="${label}"><rect x="${a}" y="${y}" width="${b - a}" height="12" rx="6" fill="${FRAME_FILL[d]}" stroke="${C.iron}" stroke-width=".8"/>${txt}</g>`;
-    });
-  }
   // tales told (◎): a cartouche at the moment each tale is told; it opens part 1 (Sprint 5, D3)
   Object.values(story.tales).filter(t => t.part === 1).forEach(t => {
     const i = TL.findIndex(n => n.id === t.told_in); if (i < 0) return;
     const name = t.tale_title.replace(/^The Tale of /, ""), w = 22 + name.length * 7.5;
-    s += `<g class="ktale" data-tale-open="${t.id}" data-tip="◎ ${t.tale_title}, told by ${PEOPLE[t.teller].n}" role="button" tabindex="0" aria-label="Open ${t.tale_title}, told by ${PEOPLE[t.teller].n} to ${PEOPLE[t.listener].n}" style="cursor:pointer"><rect x="${X(i) - w / 2}" y="99" width="${w}" height="20" rx="10" fill="${C.paper}" stroke="${C.indigo}" stroke-width="1.6"/><text x="${X(i)}" y="113.5" text-anchor="middle" style="font-family:var(--fl)" font-size="12.5" fill="${C.indigo}">◎ ${name}</text></g>`;
+    s += `<g class="ktale" data-tale-open="${t.id}" data-tip="◎ ${t.tale_title}, told by ${PEOPLE[t.teller].n}" role="button" tabindex="0" aria-label="Open ${t.tale_title}, told by ${PEOPLE[t.teller].n} to ${PEOPLE[t.listener].n}" style="cursor:pointer"><rect x="${X(i) - w / 2}" y="56" width="${w}" height="20" rx="10" fill="${C.paper}" stroke="${C.indigo}" stroke-width="1.6"/><text x="${X(i)}" y="70.5" text-anchor="middle" style="font-family:var(--fl)" font-size="12.5" fill="${C.indigo}">◎ ${name}</text></g>`;
   });
   // "now" lamp
   if (curIdx >= 0) s += `<line class="pulse" x1="${X(curIdx)}" x2="${X(curIdx)}" y1="${y0}" y2="${y0 + bandH * BAND_ORDER.length}" stroke="${C.ochreL}" stroke-width="2" stroke-dasharray="3 6"/><g transform="translate(${X(curIdx)} ${y0 - 4})"><circle r="16" fill="url(#lampG)"/><path d="M-9 0 h18 q-2 7 -9 7 q-7 0 -9 -7z" fill="${C.madder}" stroke="${C.iron}"/><path d="M0 -1 q-5 -7 0 -14 q5 7 0 14z" fill="${C.ochreL}"/></g>`;
@@ -143,11 +124,6 @@ export function renderKala(): void {
     const p = t.closest<SVGGElement>("[data-person]"); if (p) { ui.kalaHL = ui.kalaHL === p.dataset.person ? null : p.dataset.person ?? null; renderKala(); return; }
     const tl = t.closest<SVGGElement>("[data-tale-open]"); if (tl) openTaleFromMaps(tl.dataset.taleOpen ?? "");
   });
-  // story order / telling order (Sprint 5, D2)
-  document.querySelectorAll<HTMLButtonElement>("#kalaOrder [data-korder]").forEach(b => {
-    b.setAttribute("aria-pressed", String(b.dataset.korder === kalaOrder()));
-    b.onclick = () => { store.set("m5.kalaOrder", b.dataset.korder); renderKala(); };
-  });
   $("#kalaText").innerHTML = kalaText();
   $("#kalaLegend").innerHTML = legend();
   if (ui.kalaHL) showInfo(`<div class="ic">${headSVG(ui.kalaHL)}</div><div class="tx"><b>${PEOPLE[ui.kalaHL].n}</b><span class="hand" style="color:var(--muted)">their river through time — tap a moment</span></div><button class="kbtn" data-soul="${ui.kalaHL}">Their story</button>`);
@@ -170,9 +146,7 @@ function legend(): string {
 /** the same chart as text, for screen readers: each person's moments in story order */
 function kalaText(): string {
   const PEOPLE = story.people;
-  const telling = kalaOrder() === "telling";
-  const frames = `<h3>Who tells what (${telling ? "telling order" : "story order"})</h3><ol>${(telling ? story.telling : story.timeline).map(n => `<li>${n.title}: ${n.frames.length ? n.frames.map(f => FRAME_LABEL[f] ?? f).join(" › ") : "outside the frames"}</li>`).join("")}</ol>`
-    + `<h3>Tales told</h3><ul>${Object.values(story.tales).filter(t => t.part === 1).map(t => `<li>${t.tale_title}: told by ${PEOPLE[t.teller].n} to ${PEOPLE[t.listener].n} in “${story.node[t.told_in].title}”, ${t.of} parts</li>`).join("")}</ul>`;
+  const frames = `<h3>Tales told</h3><ul>${Object.values(story.tales).filter(t => t.part === 1).map(t => `<li>${t.tale_title}: told by ${PEOPLE[t.teller].n} to ${PEOPLE[t.listener].n} in “${story.node[t.told_in].title}”, ${t.of} parts</li>`).join("")}</ul>`;
   return `<h2>Kāla, the river of time, as a list</h2><p>Each person’s moments in story order. ✦ marks an assembly moment, where every thread meets.</p>${frames}`
     + Object.keys(PEOPLE).map(pid => {
       const mine = story.timeline.filter(n => n.cast.includes(pid));
