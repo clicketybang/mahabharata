@@ -38,7 +38,8 @@ function summarise(ev: TestEvent[]) {
   const bounce: string[] = [];
   for (let i = 2; i < pages.length; i++) {
     const a = pages[i - 2], b = pages[i - 1], c = pages[i];
-    if (a.id === c.id && b.id !== a.id && c.t - a.t < 30000) bounce.push(`${a.id} → ${b.id} → ${a.id}`);
+    // a deliberate round trip (a ◎ tale, a memory, then Return) is not being lost
+    if (a.id === c.id && b.id !== a.id && c.how !== "return" && c.t - a.t < 30000) bounce.push(`${a.id} → ${b.id} → ${a.id}`);
   }
   const maps = ev.filter(e => e.type === "maps");
   let mapBursts = 0;
