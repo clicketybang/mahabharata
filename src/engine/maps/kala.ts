@@ -35,7 +35,10 @@ export function kalaZoom(): Zoom {
 /** show every line by name, or only the few that matter here (D3) */
 export const allLines = (): boolean => store.get<boolean>("m6.allLines", false);
 let centreOn: number | null = null; // a moment index to centre after a zoom
-let visibleRows: Set<string> | null = null; // rows with something in view (D6); null = not measured yet
+let visibleRows: Set<string> | null = null;
+let focusAfter: string | null = null; // keep keyboard focus on what the reader acted on when the chart redraws
+let seekPerson: string | null = null;
+let keepFocusQuiet = false; // after following someone from the menu, bring their line into view // rows with something in view (D6); null = not measured yet
 
 export function setKalaZoom(z: Zoom, aroundMoment?: number): void {
   tlog("kala-zoom", { to: z }); store.set("m6.kalaZoom", z); centreOn = aroundMoment ?? null; visibleRows = null; renderKala();
@@ -45,6 +48,16 @@ let lastCentre = -1;
 const centreIndex = (): number | undefined => (lastCentre >= 0 ? lastCentre : undefined);
 
 interface Col { idxs: number[]; label: string }
+
+/* Sprint 6 perf: a portrait is one <image> of a cached, self-contained SVG, not ~180 inline nodes (each head carried
+   its own pattern defs); the screen-reader list is rebuilt only when what it says changes */
+const heads = new Map<string, string>();
+const headURL = (pid: string): string => {
+  const k = `${pid}@${story.node[ui.current]?.t ?? ""}`; let u = heads.get(k);
+  if (!u) { let svg = headSVG(pid); if (!svg.includes("xmlns=")) svg = svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '); u = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; heads.set(k, u); }
+  return u;
+};
+let textKey = "";
 
 export function renderKala(): void {
   const TL = story.timeline, BAND_ORDER = story.bandOrder, PEOPLE = story.people, NODE = story.node;
@@ -160,11 +173,11 @@ export function renderKala(): void {
     if (!pts.length) return;
     const members = unnamed.filter(p => famOf(p) === f), name = famName(f), label = `${name} · ${members.length}`, lw = label.length * 6.6 + 16;
     // the label repeats along the ribbon, so it is in view wherever the reader has scrolled
-    let tags = ""; let lastX = pts[0][0] - 820 + (ribbonFams.indexOf(f) % 4) * 170; // staggered so neighbouring ribbons label in different places
-    pts.forEach(q => { if (q[0] - lastX >= 820) { tags += `<rect x="${q[0] + 22}" y="${q[1] - 10}" width="${lw}" height="20" rx="10" fill="${C.paper}" stroke="${C.muted}" stroke-width="1.2"/><text x="${q[0] + 30}" y="${q[1] + 4.5}" style="font-family:var(--fl)" font-size="12" fill="${C.ink}">${label}</text>`; lastX = q[0]; } });
-    s += `<g class="kribbon" data-family="${f}" data-tip="${name}: ${members.map(p => PEOPLE[p].n).join(", ")} — tap to show their lines" role="button" tabindex="0" aria-label="${name}, ${members.length} ${members.length === 1 ? "person" : "people"} grouped: ${members.map(p => PEOPLE[p].n).join(", ")}. Show their lines" style="cursor:pointer">`
+    let tags = "", more = ""; let lastX = pts[0][0] - 820 + (ribbonFams.indexOf(f) % 4) * 170; // staggered so neighbouring ribbons label in different places
+    pts.forEach(q => { if (q[0] - lastX >= 820) { const tag = `<rect x="${q[0] + 22}" y="${q[1] - 10}" width="${lw}" height="20" rx="10" fill="${C.paper}" stroke="${C.muted}" stroke-width="1.2"/><text x="${q[0] + 30}" y="${q[1] + 4.5}" style="font-family:var(--fl)" font-size="12" fill="${C.ink}">${label}</text>`; if (tags) more += tag; else tags = tag; lastX = q[0]; } });
+    s += `<g class="kribbon" data-family="${f}" data-tip="${name}: ${members.map(p => PEOPLE[p].n).join(", ")} — tap to show their lines" role="button" tabindex="0" aria-label="${label}: ${members.length === 1 ? "one person" : `${members.length} people`} grouped — ${members.map(p => PEOPLE[p].n).join(", ")}. Show their lines" style="cursor:pointer">`
       + (d ? `<path d="${d}" fill="none" stroke="${C.muted}" stroke-width="11" stroke-linecap="round" opacity=".18"/><path d="${d}" fill="none" stroke="${C.muted}" stroke-width="2" stroke-dasharray="${famPattern(f)}" opacity=".55"/>` : "")
-      + tags + `</g>`;
+      + tags + `</g>` + (more ? `<g class="kribbon-more" data-family="${f}" aria-hidden="true" style="cursor:pointer">${more}</g>` : "");
   });
 
   // named lines: dim base, then identity colour + pattern where walked
@@ -180,7 +193,10 @@ export function renderKala(): void {
       dBase += curve(a, b) + " ";
       if (seenC.length && c >= lo && c < hi) dLit += curve(a, b) + " ";
     }
-    if (dBase) base += `<path class="kline" data-tip="${PEOPLE[pid].n}" d="${dBase}" fill="none" stroke="${C.muted}" stroke-width="3" stroke-linecap="round" opacity="${hl ? (inFocus ? .95 : .45) : .15}"/>`;
+    // a followed person's whole river shows in their colour (walked parts brighter, below); everyone else stays muted
+    if (dBase) base += ui.kalaHL === pid
+      ? `<path class="kline" data-tip="${PEOPLE[pid].n}" d="${dBase}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="${PEOPLE[pid].dash ? "butt" : "round"}" ${PEOPLE[pid].dash ? `stroke-dasharray="${PEOPLE[pid].dash}"` : ""} opacity=".6"/>`
+      : `<path class="kline" data-tip="${PEOPLE[pid].n}" d="${dBase}" fill="none" stroke="${C.muted}" stroke-width="3" stroke-linecap="round" opacity="${hl ? (inFocus ? .95 : .45) : .15}"/>`;
     if (dLit) lit += `<path data-tip="${PEOPLE[pid].n}" d="${dLit}" fill="none" stroke="${col}" stroke-width="${ui.kalaHL === pid ? 6 : 4.5}" stroke-linecap="${PEOPLE[pid].dash ? "butt" : "round"}" ${PEOPLE[pid].dash ? `stroke-dasharray="${PEOPLE[pid].dash}"` : ""} opacity="${hl ? (inFocus ? 1 : .35) : .12}"/>`;
     if (PEOPLE[pid].death != null) {
       const lc = S[pid].map(Boolean).lastIndexOf(true), d = pos(pid, lc);
@@ -215,7 +231,7 @@ export function renderKala(): void {
   named.forEach(pid => {
     const first = S[pid].findIndex(Boolean), p = pos(pid, first); if (!p) return;
     const medOp = ui.kalaHL ? (ui.kalaHL === pid ? 1 : .35) : 1, full = ui.kalaHL ? ui.kalaHL === pid : focusSet.has(pid) || named.length <= MAX_NAMED;
-    s += `<g data-person="${pid}" data-tip="${PEOPLE[pid].n}" role="button" tabindex="0" aria-label="${ui.kalaHL === pid ? "Show all lives" : `Follow ${PEOPLE[pid].n}’s river`}" style="cursor:pointer" opacity="${medOp}"><circle cx="${p[0] - 40}" cy="${p[1]}" r="17" fill="${PEOPLE[pid].line}"/>${full ? `<svg x="${p[0] - 56}" y="${p[1] - 16}" width="32" height="32">${headSVG(pid).replace("<svg ", "<svg width='32' height='32' ")}</svg>` : `<text x="${p[0] - 40}" y="${p[1] + 5}" text-anchor="middle" style="font-family:var(--fl)" font-size="15" fill="${C.paper}">${PEOPLE[pid].n.charAt(0)}</text>`}<circle cx="${p[0] - 40}" cy="${p[1]}" r="16" fill="none" stroke="${PEOPLE[pid].line}" stroke-width="3"/></g>`;
+    s += `<g data-person="${pid}" data-tip="${PEOPLE[pid].n}" role="button" tabindex="0" aria-label="${ui.kalaHL === pid ? "Show all lives" : `Follow ${PEOPLE[pid].n}’s river`}" style="cursor:pointer" opacity="${medOp}"><circle cx="${p[0] - 40}" cy="${p[1]}" r="17" fill="${PEOPLE[pid].line}"/>${full ? `<image x="${p[0] - 56}" y="${p[1] - 16}" width="32" height="32" href="${headURL(pid)}"/>` : `<text x="${p[0] - 40}" y="${p[1] + 5}" text-anchor="middle" style="font-family:var(--fl)" font-size="15" fill="${C.paper}">${PEOPLE[pid].n.charAt(0)}</text>`}<circle cx="${p[0] - 40}" cy="${p[1]}" r="16" fill="none" stroke="${PEOPLE[pid].line}" stroke-width="3"/></g>`;
   });
   sc.innerHTML = `<svg id="kalaSvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`;
 
@@ -245,7 +261,11 @@ export function renderKala(): void {
     lb.scrollTop = sc.scrollTop;
     lastCentre = cols[Math.max(0, Math.min(cols.length - 1, Math.round((sc.scrollLeft + sc.clientWidth / 2 - x0) / colW)))]?.idxs[0] ?? -1;
     clearTimeout(idle);
-    idle = window.setTimeout(() => { if (!$("#maps").classList.contains("on") || ui.mapTab !== "kala") return; const before = [...visibleRows ?? []].sort().join(); visibleRowsFor(); if ([...visibleRows ?? []].sort().join() !== before) { const l = sc.scrollLeft, t = sc.scrollTop; keepView = { l, t }; renderKala(); } }, 300);
+    idle = window.setTimeout(() => { if (!$("#maps").classList.contains("on") || ui.mapTab !== "kala") return; const before = [...visibleRows ?? []].sort().join(); visibleRowsFor(); if ([...visibleRows ?? []].sort().join() !== before) { const l = sc.scrollLeft, t = sc.scrollTop; keepView = { l, t };
+      // keep keyboard focus through the redraw
+      const a = document.activeElement as HTMLElement | null, k = a && sc.contains(a) ? ["node", "person", "family", "zoomto", "taleOpen"].find(d => a.dataset?.[d] != null) : undefined;
+      if (a && k) { focusAfter = `[data-${k.replace("taleOpen", "tale-open")}="${a.dataset[k]}"]`; keepFocusQuiet = true; }
+      renderKala(); } }, 300);
   };
   const visibleRowsFor = () => {
     const vL = sc.scrollLeft, a = Math.max(0, Math.floor((vL - x0) / colW) - 1), b = Math.min(cols.length - 1, Math.ceil((vL + sc.clientWidth - x0) / colW) + 1), u = new Set<string>();
@@ -256,32 +276,52 @@ export function renderKala(): void {
   dragScroll(sc);
   if (keepView) { sc.scrollLeft = keepView.l; sc.scrollTop = keepView.t; keepView = null; }
   else sc.scrollLeft = Math.max(0, X(target) - sc.clientWidth / 2);
+  if (seekPerson && P[seekPerson]) {
+    // nearest column (to the one in view) where their line is drawn
+    let best = -1; for (let d = 0; d < cols.length && best < 0; d++) { if (P[seekPerson][target + d]) best = target + d; else if (P[seekPerson][target - d]) best = target - d; }
+    const q = best >= 0 ? P[seekPerson][best] : null;
+    if (q) { sc.scrollLeft = Math.max(0, q[0] - sc.clientWidth / 2); sc.scrollTop = Math.max(0, q[1] - sc.clientHeight / 2); lb.scrollTop = sc.scrollTop; }
+  }
+  seekPerson = null;
+  if (focusAfter) { const el = sc.querySelector<SVGGElement>(focusAfter.split(",").map(x => `#kalaSvg ${x}`).join(",")); focusAfter = null; (el ?? sc).focus({ preventScroll: !el || keepFocusQuiet }); keepFocusQuiet = false; }
   lastCentre = cols[target]?.idxs[0] ?? -1; centreOn = null;
   $("#kalaSvg").addEventListener("click", e => {
-    const t = e.target as Element;
+    // a person's dot sits on top of the moment's pill (so its name shows on hover); a click on it still opens the moment
+    let t = e.target as Element;
+    if (!t.closest("[data-node],[data-zoomto],[data-person],[data-family],[data-tale-open]")) t = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.closest("[data-node],[data-zoomto]")) ?? t;
     const n = t.closest<SVGGElement>("[data-node]"); if (n) { nodeInfo(n.dataset.node ?? ""); return; }
-    const z = t.closest<SVGGElement>("[data-zoomto]"); if (z) { const i = Number(z.dataset.zoomto); setKalaZoom(zoom === "eras" ? "parvas" : "moments", i); return; }
+    const z = t.closest<SVGGElement>("[data-zoomto]"); if (z) { const i = Number(z.dataset.zoomto); focusAfter = `[data-zoomto="${i}"],[data-node="${TL[i].id}"]`; setKalaZoom(zoom === "eras" ? "parvas" : "moments", i); return; }
     const p = t.closest<SVGGElement>("[data-person]"); if (p) { tlog("kala-follow", { id: p.dataset.person }); ui.kalaHL = ui.kalaHL === p.dataset.person ? null : p.dataset.person ?? null; renderKala(); return; }
-    const r = t.closest<SVGGElement>("[data-family]"); if (r) { const f = r.dataset.family ?? ""; tlog("kala-ribbon", { family: f, open: !ui.kalaFamilies.includes(f) }); ui.kalaFamilies = ui.kalaFamilies.includes(f) ? ui.kalaFamilies.filter(x => x !== f) : [...ui.kalaFamilies, f]; renderKala(); return; }
+    const r = t.closest<SVGGElement>("[data-family]"); if (r) { const f = r.dataset.family ?? ""; tlog("kala-ribbon", { family: f, open: !ui.kalaFamilies.includes(f) }); const opening = !ui.kalaFamilies.includes(f); ui.kalaFamilies = opening ? [...ui.kalaFamilies, f] : ui.kalaFamilies.filter(x => x !== f); focusAfter = opening ? (f === "_others" ? "[data-person]" : order.filter(q => PEOPLE[q].family === f).map(q => `[data-person="${q}"]`).join(",") || null) : `[data-family="${f}"][role]`; renderKala(); return; }
     const tl = t.closest<SVGGElement>("[data-tale-open]"); if (tl) openTaleFromMaps(tl.dataset.taleOpen ?? "");
   });
-  $("#kalaText").innerHTML = kalaText();
+  const tk = `${progress.visited.size}`; if (tk !== textKey) { $("#kalaText").innerHTML = kalaText(); textKey = tk; }
   $("#kalaLegend").innerHTML = legend(new Set([...named.map(p => PEOPLE[p].family), ...ribbonFams.filter(f => f !== "_others")]));
-  syncZoomBar();
+  syncZoomBar(named, order);
   if (ui.kalaHL) showInfo(`<div class="ic">${headSVG(ui.kalaHL)}</div><div class="tx"><b>${PEOPLE[ui.kalaHL].n}</b><span class="hand" style="color:var(--muted)">their river through time — tap a moment</span></div><button class="kbtn" data-soul="${ui.kalaHL}">Their story</button>`);
 }
 let keepView: { l: number; t: number } | null = null;
 
 /** the zoom bar: − · Eras · Books · Moments · + · All lines */
-function syncZoomBar(): void {
+function syncZoomBar(named: string[], everyone: string[]): void {
   const bar = document.getElementById("kalaZoom"); if (!bar) return;
-  const z = kalaZoom();
+  const z = kalaZoom(), PEOPLE = story.people;
+  const sel = bar.querySelector<HTMLSelectElement>("#kalaFollow");
+  if (sel) {
+    const opt = (p: string) => `<option value="${p}"${ui.kalaHL === p ? " selected" : ""}>${PEOPLE[p].n}</option>`;
+    const rest = everyone.filter(p => !named.includes(p)).sort((a, b) => PEOPLE[a].n.localeCompare(PEOPLE[b].n));
+    sel.innerHTML = `<option value=""${ui.kalaHL ? "" : " selected"}>Follow…</option><optgroup label="On the chart now">${named.map(opt).join("")}</optgroup>${rest.length ? `<optgroup label="In the ribbons">${rest.map(opt).join("")}</optgroup>` : ""}`;
+  }
   bar.querySelectorAll<HTMLButtonElement>("[data-zoom]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.zoom === z)));
   (bar.querySelector("[data-zoomstep='-1']") as HTMLButtonElement).disabled = z === "eras";
   (bar.querySelector("[data-zoomstep='1']") as HTMLButtonElement).disabled = z === "moments";
   bar.querySelector("[data-alllines]")?.setAttribute("aria-pressed", String(allLines()));
   if (bar.dataset.wired) return;
   bar.dataset.wired = "1";
+  sel?.addEventListener("change", () => {
+    const v = sel.value || null; tlog("kala-follow", { id: v, from: "menu" });
+    ui.kalaHL = v; seekPerson = v; renderKala();
+  });
   bar.addEventListener("click", e => {
     const b = (e.target as Element).closest<HTMLButtonElement>("button"); if (!b) return;
     if (b.dataset.zoom) setKalaZoom(b.dataset.zoom as Zoom, centreIndex());

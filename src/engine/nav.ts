@@ -44,7 +44,7 @@ export function updateReturn(): void {
   const short = (t: string) => t.split(" —")[0], st3 = rs.slice(-3), off = rs.length - st3.length;
   b.innerHTML = (off ? `<span class="c">…</span><span class="sep">›</span>` : "")
     + st3.map((r, i) => `<button class="c" data-crumb="${off + i}">${short(r.title)}</button><span class="sep">›</span>`).join("")
-    + `<span class="c cur">${short(titleOf(ui.current))}</span><button class="ret" data-crumb="${rs.length - 1}">${iconReturn} Return to ${short(rs.at(-1)!.title)}</button>`;
+    + `<span class="c cur">${short(titleOf(ui.current))}</span><button class="ret" data-crumb="${rs.length - 1}">${iconReturn}<span class="rt">Return to ${short(rs.at(-1)!.title)}</span></button>`;
   b.classList.add("on");
 }
 

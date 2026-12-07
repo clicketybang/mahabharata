@@ -1,0 +1,39 @@
+{
+  "dice-hall": {
+    "frames": 516,
+    "frame_median_ms": 16.7,
+    "frame_p95_ms": 16.8,
+    "janky_frames_pct": 0.4,
+    "long_tasks": 1,
+    "long_task_max_ms": 180,
+    "interaction_max_ms": 56,
+    "svg_nodes": 1421
+  },
+  "day-17": {
+    "frames": 515,
+    "frame_median_ms": 16.7,
+    "frame_p95_ms": 16.8,
+    "janky_frames_pct": 0.2,
+    "long_tasks": 1,
+    "long_task_max_ms": 87,
+    "interaction_max_ms": 56,
+    "svg_nodes": 1823
+  },
+  "kala": {
+    "eras": {
+      "interaction_max_ms": 112,
+      "long_task_max_ms": 80,
+      "svg_nodes": 290
+    },
+    "parvas": {
+      "interaction_max_ms": 136,
+      "long_task_max_ms": 88,
+      "svg_nodes": 401
+    },
+    "moments": {
+      "interaction_max_ms": 120,
+      "long_task_max_ms": 84,
+      "svg_nodes": 628
+    }
+  }
+}

@@ -393,3 +393,19 @@ a.tale-link .kind{font-family:var(--fl);font-size:.8em;margin-left:6px;padding:0
 #testbar .kbtn{padding:2px 10px;min-height:26px;font-size:13px}
 @media (max-width:560px){#testbar .tb-note{display:none}}
 body:has(#maps.on) #testbar{bottom:58px}
+#kalaZoom .kfollow{font-family:var(--fl);font-size:14px;color:var(--ink);background:var(--capbg);border:1.5px solid var(--line);border-radius:14px;padding:3px 8px;min-height:28px;max-width:150px}
+@media (max-width:760px){#kalaZoom .kfollow{font-size:12px;max-width:110px}}
+#testbar{white-space:nowrap}
+@media (max-width:560px){#testbar{gap:5px;padding:3px 6px;font-size:12px}#testbar #testCount{display:none}}
+/* Sprint 6 review (F5): on phones the trail scrolled the Return button off screen; show only the Return button */
+#crumbs .rt{overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:560px){#crumbs .c,#crumbs .sep{display:none}#crumbs{padding:4px;overflow:hidden}#crumbs button.ret{margin-left:0;max-width:calc(94vw - 12px)}}
+@media (max-width:560px){body:has(#maps.on) #testbar{display:none}}
+/* Sprint 6 review (F6): on phones all five map tabs fit without sideways scrolling (Smṛti was hidden off screen) */
+@media (max-width:560px){.mtop{gap:2px;padding:6px 4px}.mtabs{gap:1px}.mtab{min-width:0;padding:3px 5px;flex:1 1 0}.mtab .dev{font-size:17px}.mtab span.en{font-size:8.5px;letter-spacing:0;white-space:nowrap}.mclose{padding:0 4px}}
+/* Sprint 6 review (F7): the info strip covered the zoom bar; lift the bar (and legend) above it while it is open */
+#kalaZoom,#kalaLegend{transition:bottom .35s}
+.mbody:has(#info.on) #kalaZoom{bottom:124px}
+.mbody:has(#info.on) #kalaLegend{bottom:124px}
+@media (max-width:760px){.mbody:has(#info.on) #kalaZoom{bottom:140px}}
+@media (prefers-reduced-motion:reduce){#kalaZoom,#kalaLegend{transition:none}}

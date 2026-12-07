@@ -8,6 +8,8 @@
      broken threads       principals whose last moment can't be reached from their first
      intense runs         more than MAX_INTENSE non-quiet moments in a row on the timeline
      assembly gaps        the longest stretch of moments between assembly moments
+     follow steps         (report only, Sprint 6) for each principal, how many steps from one of their moments to
+                          their next are offered as a choice ("Follow X"); the rest need the maps
    Usage: node scripts/traverse.mjs [contentDir] [--strict]
    Without --strict it only reports (exit 0); with --strict any finding fails (exit 1).
    ===================================================================== */
@@ -36,6 +38,13 @@ export function traverse(contentDir) {
     if (mine.length > 1 && !reach(mine[0].id).has(mine.at(-1).id)) brokenThreads.push(`${p.id}: ${mine[0].id} ↛ ${mine.at(-1).id}`);
   }
 
+  // can a reader follow each principal by choices alone? (report only: the cap on choices means some steps need the maps)
+  let followSteps = 0; const followGaps = [];
+  for (const p of people.filter(p => p.principal)) {
+    const mine = timeline.filter(n => n.cast.includes(p.id));
+    for (let i = 0; i < mine.length - 1; i++) { followSteps++; if (!next[mine[i].id].includes(mine[i + 1].id)) followGaps.push(`${p.id}: ${mine[i].id} → ${mine[i + 1].id}`); }
+  }
+
   let run = [], worstRun = [];
   for (const n of timeline) {
     if (byId[n.id].data.quiet || byId[n.id].data.status === "unwritten") run = []; else run.push(n.id);
@@ -47,6 +56,7 @@ export function traverse(contentDir) {
 
   return {
     moments: timeline.length, deadEnds, unreachable, brokenThreads,
+    follow: { steps: followSteps, gaps: followGaps },
     intenseRun: worstRun, assemblyGap: { length: worstGap, after: worstFrom },
     findings: deadEnds.length + unreachable.length + brokenThreads.length + (worstRun.length > MAX_INTENSE ? 1 : 0),
   };
@@ -63,5 +73,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   list("broken threads", r.brokenThreads);
   console.log(`${"intense run".padEnd(16)} ${r.intenseRun.length} (max ${MAX_INTENSE})${r.intenseRun.length > MAX_INTENSE ? "  " + r.intenseRun.join(" → ") : ""}`);
   console.log(`${"assembly gap".padEnd(16)} ${r.assemblyGap.length} moments${r.assemblyGap.after ? ` after ${r.assemblyGap.after}` : ""}`);
+  console.log(`${"follow steps".padEnd(16)} ${r.follow.steps - r.follow.gaps.length}/${r.follow.steps} offered as a choice (report only)`);
+  if (process.argv.includes("--gaps")) r.follow.gaps.forEach(g => console.log("   " + g));
   process.exit(strict && r.findings ? 1 : 0);
 }
