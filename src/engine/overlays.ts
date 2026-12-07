@@ -1,4 +1,5 @@
 /* Overlays: a character's story (Rule 6), the Sources & tellings drawer, the note modal and the toast. */
+import { tlog } from "./testlog";
 import { story, progress, ui } from "./state";
 import { headSVG, placeBadge, placeName } from "./badges";
 import { placePath } from "./data";
@@ -9,6 +10,7 @@ import { $, $opt } from "./util";
 
 /* ---------- SOUL — one character's story, in order, marked where you were ---------- */
 export function openSoul(pid: string, fromId: string): void {
+  tlog("soul", { id: pid, from: fromId });
   const p = story.people[pid], from = story.node[fromId];
   const mine = story.timeline.filter(n => n.cast.includes(pid));
   // the moment that matches where the reader was in the overall story

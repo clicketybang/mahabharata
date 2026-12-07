@@ -75,6 +75,24 @@ with sync_playwright() as pw:
         }
         results[scene] = r
         print(scene, json.dumps(r))
+    # Sprint 6: Kāla at each zoom level — open the maps, change level, unfold a ribbon, All lines on/off (4× throttled)
+    page.goto(f"http://127.0.0.1:{PORT}/#dice-hall"); page.reload(); page.wait_for_selector("#scrolly"); page.wait_for_timeout(500)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+    page.evaluate(INSTRUMENT); page.wait_for_timeout(200)
+    page.click("#mapBtn"); page.wait_for_timeout(900)
+    kala = {}
+    for z in ["eras", "parvas", "moments"]:
+        page.evaluate("window.__perf.events = []; window.__perf.long = []")
+        page.click(f"#kalaZoom [data-zoom={z}]"); page.wait_for_timeout(700)
+        page.evaluate("document.querySelector('#kalaSvg .kribbon rect').dispatchEvent(new MouseEvent('click', {bubbles: true}))"); page.wait_for_timeout(600)
+        page.click("#kalaZoom [data-alllines]"); page.wait_for_timeout(700)
+        page.click("#kalaZoom [data-alllines]"); page.wait_for_timeout(600)
+        p = page.evaluate("window.__perf")
+        ev = [e["d"] for e in p["events"]]
+        kala[z] = {"interaction_max_ms": round(max(ev), 0) if ev else 0, "long_task_max_ms": round(max(p["long"]), 0) if p["long"] else 0,
+                   "svg_nodes": page.evaluate("document.querySelectorAll('#kalaSvg *').length")}
+        print("kala", z, json.dumps(kala[z]))
+    results["kala"] = kala
     browser.close()
 httpd.shutdown()
 if OUT:

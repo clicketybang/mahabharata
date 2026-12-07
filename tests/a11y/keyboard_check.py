@@ -108,6 +108,14 @@ with sync_playwright() as pw:
     check("Tab reaches a moment on the Kāla chart", tab_to(page, "a.matches('.knode')"))
     page.keyboard.press("Enter"); page.wait_for_timeout(300)
     check("Enter on a moment opens the info strip, focus on its action", page.is_visible("#info.on") and page.evaluate("document.querySelector('#info').contains(document.activeElement)"), active(page))
+    named0 = page.evaluate("document.querySelectorAll('#kalaSvg [data-person]').length")
+    page.focus("#kalaScroll")
+    check("Tab reaches a family ribbon on Kāla (Sprint 6)", tab_to(page, "a.matches('.kribbon')", limit=200), active(page))
+    page.keyboard.press("Enter"); page.wait_for_timeout(400)
+    check("Enter on a ribbon unfolds it into named lines; focus moves to one of them", page.evaluate("document.querySelectorAll('#kalaSvg [data-person]').length") > named0 and page.evaluate("!!document.activeElement?.closest('#kalaSvg [data-person]')"), active(page))
+    page.wait_for_timeout(500)  # a redraw after scrolling keeps focus too
+    check("Focus survives the chart redrawing its rows", page.evaluate("!!document.activeElement?.closest('#kalaSvg [data-person]')"), active(page))
+    check("Tab reaches the zoom bar and the Follow menu", tab_to(page, "a.id === 'kalaFollow'", limit=400), active(page))
     check("Kāla has a text version for screen readers", "Kāla, the river of time, as a list" in page.inner_text("#kalaText") if page.query_selector("#kalaText") else False)
     page.keyboard.press("Escape"); page.wait_for_timeout(300)
     check("Esc closes the maps; focus returns to the Maps button", not page.is_visible("#maps.on") and "#mapBtn" in active(page), active(page))
@@ -127,11 +135,22 @@ with sync_playwright() as pw:
     ctx = browser.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
     page = ctx.new_page()
     page.goto(BASE); page.evaluate("localStorage.setItem('m6.consent','true'); localStorage.setItem('m5.coached','true')")
-    page.goto(BASE + "#dice-hall"); page.reload(); page.wait_for_selector("#scrolly")
+    page.goto(BASE + "#dice-hall"); page.reload()
+    def ready():
+        # Sprint 6: hardened (was flaky on a cold CI runner) — wait for the page, its fonts and two frames, not a fixed time
+        page.wait_for_load_state("networkidle"); page.wait_for_selector("#scrolly #cam")
+        page.evaluate("document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))")
     def cam_at(p):
         page.evaluate(f"(() => {{ const s=document.querySelector('#scrolly'); scrollTo(0, s.offsetTop + {p}*(s.offsetHeight-innerHeight) + 2); }})()")
-        page.wait_for_timeout(300)
-        return page.get_attribute("#cam", "transform")
+        # wait until the camera has settled: the same transform on consecutive frames (up to 3 s)
+        last, same = None, 0
+        for _ in range(30):
+            page.wait_for_timeout(100)
+            t = page.get_attribute("#cam", "transform")
+            same = same + 1 if t == last else 0; last = t
+            if same >= 2: break
+        return last
+    ready()
     a, b, c = cam_at(.16), cam_at(.30), cam_at(.45)
     check("Reduce motion: camera holds still within a beat", a == b)
     check("Reduce motion: camera changes between beats", b != c)
@@ -143,7 +162,7 @@ with sync_playwright() as pw:
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
     page = ctx.new_page()
     page.goto(BASE); page.evaluate("localStorage.setItem('m6.consent','true')")
-    page.goto(BASE + "#dice-hall"); page.reload(); page.wait_for_selector("#scrolly")
+    page.goto(BASE + "#dice-hall"); page.reload(); ready()
     a, b = cam_at(.16), cam_at(.30)
     check("Full motion (default): camera moves within a beat", a != b)
 
